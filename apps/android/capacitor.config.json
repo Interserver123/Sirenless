@@ -1,0 +1,9 @@
+{
+  "appId": "com.sirenless.app",
+  "appName": "Sirenless",
+  "webDir": "../ui/dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0a0d12"
+  }
+}

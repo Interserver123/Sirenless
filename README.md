@@ -30,4 +30,11 @@ pnpm test       # schema + unit tests
 pnpm typecheck
 ```
 
-Status: **Phases 0–2 and 4 done**: MVP core, deterministic planner, and Guardian for Windows (system service closes blocked apps, Chrome/Edge URL blocklist during sessions, tamper heartbeat, 24 h rule changes, in-app YouTube tutorials). Design system: docs/03-design-principles.md. Next is Phase 3 (Guardian Android).
+Status: **Phases 0–4 done**: MVP core, planner, Guardian for Windows and Android (system service / foreground service, app blocking, Chrome/Edge URL blocklist, DND calls-only on phone, tamper heartbeat, 24 h rule changes). Design system: docs/03-design-principles.md. Open: Chrome site-blocking not yet confirmed on the owner's PC. Next: Phase 5 (AI layer).
+
+## Android
+```bash
+# needs JDK 17+ (JAVA_HOME) and the Android SDK
+pnpm --filter @sirenless/android apk   # → apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+```
+Sideload the APK (Play Store policy doesn't allow this kind of app blocking). Phone Guardian v1 blocks **apps** (including browsers during sessions); per-site filtering on Android needs a local VPN filter and is planned later.

@@ -1,0 +1,17 @@
+{
+  "name": "@sirenless/android",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "pnpm --filter @sirenless/ui build && cap sync android",
+    "apk": "pnpm run sync && node ../../scripts/build-apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

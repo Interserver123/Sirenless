@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, Card, Empty, ErrorText, Field, Input, Select, Title } from '../components/ui'
 import { uid } from '../lib/data'
+import { AndroidGuardianPanel } from '../components/AndroidGuardianPanel'
+import { ANDROID_RECOMMENDED, isAndroid } from '../lib/android'
 import { guardianInstall, guardianStatus, isDesktop, type GuardianStatus } from '../lib/desktop'
 import { supabase } from '../lib/supabase'
 import { friendly, must, useLoad } from '../lib/useLoad'
@@ -84,7 +86,10 @@ export function Guardian() {
     setErr(null)
     try {
       const have = new Set(live.map((r) => `${r.kind}:${r.value.toLowerCase()}`))
-      const rows = RECOMMENDED.filter((r) => !have.has(`${r.kind}:${r.value.toLowerCase()}`))
+      const list = isAndroid()
+        ? ANDROID_RECOMMENDED.map((value) => ({ kind: 'app' as const, value, platform: 'android' as const }))
+        : RECOMMENDED.map((r) => ({ ...r, platform: null }))
+      const rows = list.filter((r) => !have.has(`${r.kind}:${r.value.toLowerCase()}`))
       if (rows.length === 0) return
       const user_id = await uid()
       must(await supabase.from('block_rules').insert(rows.map((r) => ({ ...r, user_id, scope: 'session' as const }))))
@@ -97,8 +102,9 @@ export function Guardian() {
   const armed = status === 'running'
   return (
     <section className="space-y-6">
-      <Title sub="Blocks apps and sites on this PC during focus sessions. Rules can't be weakened in the moment.">Guardian</Title>
+      <Title sub={isAndroid() ? "Blocks apps on this phone during focus sessions. Only phone calls ring. Rules can't be weakened in the moment." : "Blocks apps and sites on this PC during focus sessions. Rules can't be weakened in the moment."}>Guardian</Title>
 
+      {isAndroid() ? <AndroidGuardianPanel onArmed={reload} /> : (
       <div className="surface rounded-[var(--radius-hero)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
@@ -127,6 +133,8 @@ export function Guardian() {
         )}
         <ErrorText msg={err} />
       </div>
+      )}
+      {isAndroid() && <ErrorText msg={err} />}
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -146,7 +154,7 @@ export function Guardian() {
                 <div className="min-w-0">
                   <div className="truncate font-mono text-sm">{r.value}</div>
                   <div className="text-xs text-mist">
-                    {r.kind === 'process' ? 'app' : 'site'} · {r.scope === 'session' ? 'during focus' : r.scope}
+                    {r.kind === 'domain' ? 'site' : r.platform === 'android' ? 'android app' : 'pc app'} · {r.scope === 'session' ? 'during focus' : r.scope}
                     {pending && ` · starts in ${hoursUntil(r.active_from)} h`}
                     {retiring && <span className="text-coral"> · unblocks in {hoursUntil(r.active_until!)} h</span>}
                   </div>
@@ -166,13 +174,14 @@ export function Guardian() {
 }
 
 function NewRule({ onDone, onError }: { onDone: () => void; onError: (m: string) => void }) {
-  const [kind, setKind] = useState<'domain' | 'process'>('domain')
+  type Kind = 'domain' | 'process' | 'app'
+  const [kind, setKind] = useState<Kind>(isAndroid() ? 'app' : 'domain')
   const [value, setValue] = useState('')
   const [scope, setScope] = useState<'session' | 'always'>('session')
   async function add(e: FormEvent) {
     e.preventDefault()
     try {
-      must(await supabase.from('block_rules').insert({ user_id: await uid(), kind, value: value.trim(), scope }))
+      must(await supabase.from('block_rules').insert({ user_id: await uid(), kind, value: value.trim(), scope, platform: kind === 'app' ? 'android' : null }))
       setValue('')
       onDone()
     } catch (x) {
@@ -182,13 +191,14 @@ function NewRule({ onDone, onError }: { onDone: () => void; onError: (m: string)
   return (
     <form onSubmit={add} className="grid gap-2 sm:grid-cols-[140px_1fr_160px_auto]">
       <Field label="Type">
-        <Select value={kind} onChange={(e) => setKind(e.target.value as 'domain' | 'process')}>
-          <option value="domain">Website</option>
-          <option value="process">App (.exe)</option>
+        <Select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+          <option value="domain">Website (PC)</option>
+          <option value="process">PC app (.exe)</option>
+          <option value="app">Android app</option>
         </Select>
       </Field>
-      <Field label={kind === 'domain' ? 'Domain' : 'Program name'}>
-        <Input required value={value} onChange={(e) => setValue(e.target.value)} placeholder={kind === 'domain' ? 'linkedin.com' : 'Spotify.exe'} />
+      <Field label={kind === 'domain' ? 'Domain' : kind === 'app' ? 'Package name' : 'Program name'}>
+        <Input required value={value} onChange={(e) => setValue(e.target.value)} placeholder={kind === 'domain' ? 'linkedin.com' : kind === 'app' ? 'com.linkedin.android' : 'Spotify.exe'} />
       </Field>
       <Field label="When">
         <Select value={scope} onChange={(e) => setScope(e.target.value as 'session' | 'always')}>

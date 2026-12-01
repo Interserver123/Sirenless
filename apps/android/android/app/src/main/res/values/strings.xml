@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sirenless</string>
+    <string name="title_activity_main">Sirenless</string>
+    <string name="package_name">com.sirenless.app</string>
+    <string name="custom_url_scheme">com.sirenless.app</string>
+    <string name="guardian_accessibility_description">Sirenless Guardian sends you to the home screen when you open an app you blocked for your focus session. It only sees which app is in front, never what is on screen.</string>
+</resources>
