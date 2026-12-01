@@ -206,6 +206,9 @@ importers:
       '@fontsource/instrument-serif':
         specifier: ^5.3.0
         version: 5.3.0
+      '@sirenless/coach':
+        specifier: workspace:*
+        version: link:../../packages/coach
       '@sirenless/db-types':
         specifier: workspace:*
         version: link:../../packages/db-types

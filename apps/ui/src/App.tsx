@@ -6,8 +6,9 @@ import { Dashboard } from './pages/Dashboard'
 import { Focus } from './pages/Focus'
 import { Goals } from './pages/Goals'
 import { Guardian } from './pages/Guardian'
+import { Habits } from './pages/Habits'
+import { Life } from './pages/Life'
 import { Login } from './pages/Login'
-import { Placeholder } from './pages/Placeholder'
 import { Plan } from './pages/Plan'
 import { Review } from './pages/Review'
 import { Today } from './pages/Today'
@@ -18,6 +19,7 @@ const NAV = [
   { to: '/focus', label: 'Focus' },
   { to: '/plan', label: 'Plan' },
   { to: '/goals', label: 'Goals' },
+  { to: '/life', label: 'Life' },
   { to: '/guardian', label: 'Guardian' },
   { to: '/habits', label: 'Habits' },
   { to: '/review', label: 'Review' },
@@ -69,7 +71,8 @@ export default function App() {
             <Route path="/plan" element={<Plan />} />
             <Route path="/goals" element={<Goals />} />
             <Route path="/guardian" element={<Guardian />} />
-            <Route path="/habits" element={<Placeholder title="Habits" phase="Phase 6" />} />
+            <Route path="/habits" element={<Habits />} />
+            <Route path="/life" element={<Life />} />
             <Route path="/review" element={<Review />} />
             <Route path="/coach" element={<Coach />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

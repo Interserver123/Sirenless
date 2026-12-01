@@ -30,7 +30,7 @@ pnpm test       # schema + unit tests
 pnpm typecheck
 ```
 
-Status: **Phases 0–4 done**: MVP core, planner, Guardian for Windows and Android (system service / foreground service, app blocking, Chrome/Edge URL blocklist, DND calls-only on phone, tamper heartbeat, 24 h rule changes). Design system: docs/03-design-principles.md. Open: Chrome site-blocking not yet confirmed on the owner's PC. Next: Phase 5 (AI layer).
+Status: **Phases 0–6 done**: MVP core, planner, Guardian (Windows + Android), AI layer (coach, quick-add, tutorial check, reviews) and life data (habits engine, clients/projects, courses + syllabus import, books, siren map, AI goal drafting). Next: Phase 7 (hardening). Open: Chrome site-blocking unconfirmed on the owner's PC; AI needs OPENROUTER_API_KEY set as an Edge Function secret.
 
 ## Android
 ```bash

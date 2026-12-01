@@ -17,7 +17,15 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
+type Part = { type: 'text'; text: string } | { type: 'file'; file: { filename: string; file_data: string } }
+type Msg = { role: 'system' | 'user' | 'assistant'; content: string | Part[] }
+
+/** Pull the first JSON object out of a model reply. */
+function extractJson<T>(out: string): T {
+  const m = out.match(/\{[\s\S]*\}/)
+  if (!m) throw new HttpError(502, 'could not parse the AI answer')
+  return JSON.parse(m[0]) as T
+}
 
 // ───────────────────────── model routing ─────────────────────────
 async function callModel(admin: SupabaseClient, userId: string, taskKey: string, messages: Msg[]): Promise<string> {
@@ -186,6 +194,41 @@ Deno.serve(async (req) => {
     }
 
     if (task === 'media_check') return json(await mediaCheck(admin, userId, String(body.media_request_id)))
+
+    if (task === 'syllabus_extract') {
+      const instructions =
+        'Extract the course syllabus as study topics in order. Reply ONLY with JSON: {"items":[{"title": string, "est_minutes": number}]}. ' +
+        'Split chapters into topics a student can finish in one 45-120 minute focus session; estimate minutes for a first-year university student. Max 60 items.'
+      let user: Msg
+      if (typeof body.pdf === 'string') {
+        if (body.pdf.length > 8_000_000) throw new HttpError(413, 'PDF too large (max ~6 MB).')
+        if (!body.pdf.startsWith('data:application/pdf;base64,')) throw new HttpError(400, 'expected a PDF')
+        user = { role: 'user', content: [{ type: 'text', text: instructions }, { type: 'file', file: { filename: String(body.filename ?? 'syllabus.pdf'), file_data: body.pdf } }] }
+      } else {
+        user = { role: 'user', content: `${instructions}\n\nSYLLABUS:\n${String(body.text ?? '').slice(0, 20000)}` }
+      }
+      const r = extractJson<{ items: { title: string; est_minutes: number }[] }>(await callModel(admin, userId, 'syllabus_extract', [user]))
+      const items = (r.items ?? []).filter((i) => i?.title).slice(0, 60).map((i) => ({ title: String(i.title).slice(0, 200), est_minutes: Math.min(240, Math.max(15, Math.round(Number(i.est_minutes) || 60))) }))
+      return json({ items })
+    }
+
+    if (task === 'goal_draft') {
+      const { data: areas } = await admin.from('life_areas').select('name, weight').eq('user_id', userId).eq('archived', false).order('sort')
+      const draft = extractJson<{ goals: unknown[] }>(await callModel(admin, userId, 'goal_draft', [
+        {
+          role: 'system',
+          content:
+            `You turn a person's description of their life and ambitions into a measurable plan. Today is ${day}.\n` +
+            `Life areas (use these exact names): ${(areas ?? []).map((a) => `${a.name} (${Math.round(Number(a.weight) * 100)}%)`).join(', ')}.\n` +
+            'Rules: max 2 goals per area; horizons "half" (6 months) or "month"; every goal has 1-3 key results with a number, unit, start and target; ' +
+            'targets must be realistic for the hours they describe (be conservative; most people overcommit); prefer leading indicators (hours, topics, outreach) over lagging ones (CGPA, revenue). ' +
+            'Reply ONLY with JSON: {"goals":[{"area": string, "level":"half"|"month", "title": string, "why": string, "krs":[{"title": string, "unit": string, "start": number, "target": number}]}], "warning": string|null} ' +
+            'where "warning" names any overcommitment you see.',
+        },
+        { role: 'user', content: String(body.description ?? '').slice(0, 6000) },
+      ]))
+      return json({ proposal: draft })
+    }
 
     if (task === 'daily_summary' || task === 'weekly_review') {
       const ctx = await buildContext(admin, userId, day)

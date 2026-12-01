@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { GoalDraft } from '../components/GoalDraft'
 import { Button, Card, Empty, ErrorText, Field, Input, PaceBadge, ProgressBar, Select } from '../components/ui'
 import { krProgress, loadAreas, loadGoals, loadKrs, pace, uid } from '../lib/data'
 import { addDays, today } from '../lib/dates'
@@ -27,10 +28,13 @@ export function Goals() {
 
   return (
     <section className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-serif text-4xl leading-none tracking-tight">Goals</h2>
-        <Button onClick={() => setShowNew((s) => !s)}>{showNew ? 'Close' : 'New goal'}</Button>
+        <div className="flex gap-2">
+          <Button variant={goals.length === 0 ? 'lantern' : 'primary'} onClick={() => setShowNew((s) => !s)}>{showNew ? 'Close' : 'New goal'}</Button>
+        </div>
       </div>
+      <GoalDraft areas={areas} onDone={() => void reload()} />
       {showNew && <NewGoal areas={areas} goals={goals} onDone={() => { setShowNew(false); void reload() }} />}
 
       {areas.map((a) => {

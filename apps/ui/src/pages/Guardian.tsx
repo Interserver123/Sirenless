@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Button, Card, Empty, ErrorText, Field, Input, Select, Title } from '../components/ui'
 import { uid } from '../lib/data'
 import { AndroidGuardianPanel } from '../components/AndroidGuardianPanel'
+import { UrgeMap } from '../components/UrgeMap'
 import { ANDROID_RECOMMENDED, isAndroid } from '../lib/android'
 import { guardianInstall, guardianStatus, isDesktop, type GuardianStatus } from '../lib/desktop'
 import { supabase } from '../lib/supabase'
@@ -143,6 +144,8 @@ export function Guardian() {
       </div>
       )}
       {isAndroid() && <ErrorText msg={err} />}
+
+      <UrgeMap />
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
