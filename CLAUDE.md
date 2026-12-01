@@ -21,4 +21,4 @@ Product = Windows desktop app (Tauri) + Android APK (Capacitor), sharing one Rea
 - Inspect existing code before changing it. Schema changes go in a new numbered migration, never by editing applied ones.
 - Every SQL change gets a PGlite test in `supabase/tests`. Scheduler/parser changes get vitest cases.
 - Run `pnpm test` and typecheck before declaring done.
-- UI: dark navy/black, blue accent, minimal. Must work at 360px width.
+- UI follows docs/03-design-principles.md: night-watch palette (one lantern action per screen, siren color only for distraction), Instrument Serif numerals, tone not shadows. Must work at 360px width.

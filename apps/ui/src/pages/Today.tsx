@@ -38,6 +38,8 @@ export function Today() {
   const done = tasks.filter((t) => t.status === 'done' && t.scheduled_date === day)
   const planned = open.reduce((s, t) => s + (slots.get(t.id)?.minutes ?? t.estimate_minutes ?? 0), 0)
   const budget = Math.floor(capacity * 0.8)
+  // the next stroke: the first open focus task is the only lit action
+  const nextId = open.find((t) => t.requires_focus)?.id
 
   async function markDone(t: Task) {
     setErr(null)
@@ -53,10 +55,10 @@ export function Today() {
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold">Today</h2>
-          <p className="text-sm text-mute">
+          <h2 className="font-serif text-4xl leading-none tracking-tight">Today</h2>
+          <p className="text-sm text-mist">
             {day} · planned {planned} / {budget} min capacity ·{' '}
-            {locked ? <span className="text-accent">🔒 day locked</span> : <span>not locked (lock it in Plan)</span>}
+            {locked ? <span className="text-tide">🔒 day locked</span> : <span>not locked (lock it in Plan)</span>}
           </p>
         </div>
         <Button onClick={() => setShowAdd((s) => !s)}>{showAdd ? 'Close' : 'Add task'}</Button>
@@ -79,22 +81,22 @@ export function Today() {
           const overdue = !repeating && (t.scheduled_date ?? day) < day
           return (
             <Card key={t.id} className="flex flex-wrap items-center gap-3">
-              <span className="w-12 text-sm tabular-nums text-mute">{slot?.start ?? t.scheduled_start?.slice(0, 5) ?? '—'}</span>
+              <span className="w-12 text-sm tabular-nums text-mist">{slot?.start ?? t.scheduled_start?.slice(0, 5) ?? '—'}</span>
               <span className="h-2 w-2 rounded-full" style={{ background: a?.color }} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{t.title}</div>
-                <div className="flex flex-wrap gap-2 text-xs text-mute">
+                <div className="flex flex-wrap gap-2 text-xs text-mist">
                   <span>{a?.name}</span>
                   {slot && <span>{slot.minutes} min planned</span>}
                   <span>{t.kind}</span>
                   {t.intent === 'maintain' && <span>maintain</span>}
-                  {t.requires_focus && <span className={have >= need ? 'text-ok' : ''}>focus {have}/{need} min</span>}
-                  {overdue && <span className="text-risk">overdue since {t.scheduled_date}</span>}
-                  {t.reschedule_count > 3 && <span className="text-warn">rescheduled {t.reschedule_count}×: break it down or drop it</span>}
+                  {t.requires_focus && <span className={have >= need ? 'text-kelp' : ''}>focus {have}/{need} min</span>}
+                  {overdue && <span className="text-coral">overdue since {t.scheduled_date}</span>}
+                  {t.reschedule_count > 3 && <span className="text-coral">rescheduled {t.reschedule_count}×: break it down or drop it</span>}
                 </div>
               </div>
               {t.requires_focus && (
-                <Button onClick={() => nav(`/focus?task=${t.id}`)}>Focus</Button>
+                <Button variant={t.id === nextId ? 'lantern' : 'primary'} onClick={() => nav(`/focus?task=${t.id}`)}>Focus</Button>
               )}
               {!repeating && (
                 <Button variant="ghost" onClick={() => markDone(t)} disabled={t.requires_focus && have < need}>
@@ -108,8 +110,8 @@ export function Today() {
 
       {done.length > 0 && (
         <div className="space-y-1">
-          <h3 className="text-sm text-mute">Completed today</h3>
-          {done.map((t) => <div key={t.id} className="text-sm text-mute line-through">{t.title}</div>)}
+          <h3 className="text-sm text-mist">Completed today</h3>
+          {done.map((t) => <div key={t.id} className="text-sm text-mist line-through">{t.title}</div>)}
         </div>
       )}
     </section>

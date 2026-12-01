@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "tauri": "tauri",
-    "dev": "tauri dev",
-    "bundle": "tauri build"
+    "dev": "node ../../scripts/build-guardian.mjs && tauri dev",
+    "bundle": "tauri build",
+    "build:guardian": "node ../../scripts/build-guardian.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"

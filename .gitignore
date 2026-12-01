@@ -24,3 +24,6 @@ apps/android/android/app/build/
 apps/android/android/.gradle/
 *.keystore
 *.jks
+
+# guardian sidecar (built by scripts/build-guardian.mjs)
+apps/desktop/src-tauri/binaries/

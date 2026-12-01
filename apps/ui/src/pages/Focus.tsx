@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { TutorialRequest } from '../components/Tutorial'
 import { Button, Card, Empty, ErrorText, Field, Input, Select } from '../components/ui'
 import { loadDayTasks, uid } from '../lib/data'
 import { mmss, today } from '../lib/dates'
@@ -51,7 +52,7 @@ function StartSession({ tasks, onStart }: { tasks: Task[]; onStart: () => void }
 
   return (
     <section className="mx-auto max-w-lg space-y-4">
-      <h2 className="text-xl font-semibold">Start a focus session</h2>
+      <h2 className="font-serif text-4xl leading-none tracking-tight">Start a focus session</h2>
       <Card>
         <form onSubmit={start} className="space-y-4">
           <Field label="Task">
@@ -68,11 +69,11 @@ function StartSession({ tasks, onStart }: { tasks: Task[]; onStart: () => void }
               <Input type="number" min="5" max="360" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="max-w-24" />
             </div>
           </Field>
-          <p className="text-xs text-mute">
+          <p className="text-xs text-mist">
             Once started, the session is locked. Leaving early takes a 3-minute wait plus a written reason, and it counts as a broken session.
             OS-level blocking on phone and laptop arrives in Phases 3–4.
           </p>
-          <Button className="w-full py-2">Start</Button>
+          <Button variant="lantern" className="w-full py-2.5">Cast off: start focus</Button>
           <ErrorText msg={err} />
         </form>
       </Card>
@@ -93,28 +94,55 @@ function ActiveSession({ s, task, onEnd }: { s: FocusSession; task: Task | null;
   const remaining = planned - elapsed
   const [err, setErr] = useState<string | null>(null)
   const [mode, setMode] = useState<'run' | 'complete'>('run')
+  const [breath, setBreath] = useState(false)
+  const frac = Math.min(1, elapsed / planned)
+  const done = remaining <= 0
+  const R = 150
+  const C = 2 * Math.PI * R
 
+  // Single-tasking: the session covers the whole app (no nav, no other screens).
   return (
-    <section className="mx-auto max-w-xl space-y-6 text-center">
-      <div className="text-sm text-mute">{task?.title ?? 'Free focus'}</div>
-      <div className={`font-mono text-7xl tabular-nums ${remaining < 0 ? 'text-ok' : ''}`}>
-        {remaining >= 0 ? mmss(remaining) : `+${mmss(-remaining)}`}
-      </div>
-      <div className="h-1 w-full rounded-full bg-navy-2">
-        <div className="h-1 rounded-full bg-accent" style={{ width: `${Math.min(100, (elapsed / planned) * 100)}%` }} />
-      </div>
-      <ErrorText msg={err} />
-
-      {mode === 'run' ? (
-        <div className="flex justify-center gap-3">
-          <Button onClick={() => setMode('complete')}>Complete session</Button>
+    <section className="fixed inset-0 z-40 overflow-y-auto bg-ink">
+      <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center gap-8 px-4 py-10 text-center">
+        <div className="space-y-1">
+          <div className="text-xs tracking-wide text-mist">{done ? 'time reached' : 'on watch'}</div>
+          <div className="font-serif text-3xl">{task?.title ?? 'Free focus'}</div>
         </div>
-      ) : (
-        <CompleteForm s={s} task={task} onDone={(goToday) => { onEnd(); if (goToday) nav('/today') }} onError={setErr} />
-      )}
 
-      <ParkingLot sessionId={s.id} />
-      <EmergencyExit s={s} onExited={() => { onEnd(); nav('/today') }} onError={setErr} />
+        <div className="relative grid place-items-center">
+          {breath && <div className="breath absolute h-[340px] w-[340px] rounded-full border border-tide/40" />}
+          <svg viewBox="0 0 340 340" className="h-[300px] w-[300px] -rotate-90 sm:h-[340px] sm:w-[340px]">
+            <circle cx="170" cy="170" r={R} fill="none" stroke="var(--color-deck)" strokeWidth="6" />
+            <circle
+              cx="170" cy="170" r={R} fill="none" stroke={done ? 'var(--color-kelp)' : 'var(--color-tide)'} strokeWidth="6"
+              strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)}
+              style={{ transition: 'stroke-dashoffset 1s linear' }}
+            />
+          </svg>
+          <div className="absolute font-mono text-6xl tabular-nums sm:text-7xl">
+            {remaining >= 0 ? mmss(remaining) : <span className="text-kelp">+{mmss(-remaining)}</span>}
+          </div>
+        </div>
+
+        <ErrorText msg={err} />
+        {mode === 'run' ? (
+          <div className="flex items-center gap-3">
+            {/* the lantern lights up only once the planned time is reached */}
+            <Button variant={done ? 'lantern' : 'ghost'} onClick={() => setMode('complete')}>
+              {done ? 'Complete session' : 'End early and save'}
+            </Button>
+            <button onClick={() => setBreath((b) => !b)} className="text-xs text-mist hover:text-foam">
+              {breath ? 'Hide breath guide' : 'Breath guide'}
+            </button>
+          </div>
+        ) : (
+          <div className="w-full"><CompleteForm s={s} task={task} onDone={(goToday) => { onEnd(); if (goToday) nav('/today') }} onError={setErr} /></div>
+        )}
+
+        <div className="w-full"><ParkingLot sessionId={s.id} /></div>
+        <div className="w-full"><TutorialRequest sessionId={s.id} taskId={s.task_id} /></div>
+        <EmergencyExit s={s} onExited={() => { onEnd(); nav('/today') }} onError={setErr} />
+      </div>
     </section>
   )
 }
@@ -147,7 +175,7 @@ function CompleteForm({ s, task, onDone, onError }: { s: FocusSession; task: Tas
         <Field label="Units done toward the key result (optional)">
           <Input type="number" step="any" value={units} onChange={(e) => setUnits(e.target.value)} placeholder="e.g. 1 chapter" />
         </Field>
-        <Button className="w-full">Save and end session</Button>
+        <Button variant="lantern" className="w-full">Log it and end session</Button>
       </form>
     </Card>
   )
@@ -169,12 +197,12 @@ function ParkingLot({ sessionId }: { sessionId: string }) {
   return (
     <Card className="space-y-2 text-left">
       <div className="text-sm font-medium">Distraction parking lot</div>
-      <p className="text-xs text-mute">A thought pulls at you? Write it here and get back to work. You'll see the list after the session.</p>
+      <p className="text-xs text-mist">A thought pulls at you? Write it here and get back to work. You'll see the list after the session.</p>
       <form onSubmit={add} className="flex gap-2">
         <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message client X about the audit" />
         <Button variant="ghost">Park</Button>
       </form>
-      <ul className="space-y-1 text-sm text-mute">{data?.map((n) => <li key={n.id}>• {n.body}</li>)}</ul>
+      <ul className="space-y-1 text-sm text-mist">{data?.map((n) => <li key={n.id}>• {n.body}</li>)}</ul>
     </Card>
   )
 }
@@ -207,12 +235,12 @@ function EmergencyExit({ s, onExited, onError }: { s: FocusSession; onExited: ()
   }
 
   if (!requestedAt) {
-    return <button onClick={() => void request()} className="text-xs text-mute underline">Emergency exit</button>
+    return <button onClick={() => void request()} className="text-xs text-mist underline">Emergency exit</button>
   }
   const wait = EXIT_WAIT_S - (now - new Date(requestedAt).getTime()) / 1000
   return (
-    <Card className="space-y-3 border-risk/40 text-left">
-      <div className="text-sm text-risk">Emergency exit requested. This session will count as broken and your score drops.</div>
+    <Card className="space-y-3 border-siren/40 text-left">
+      <div className="text-sm text-siren">Leaving breaks this session and costs score points. Wait, then write why.</div>
       {wait > 0 ? (
         <div className="flex items-center justify-between text-sm">
           <span>Wait {mmss(wait)}. Is it really an emergency?</span>
@@ -222,7 +250,7 @@ function EmergencyExit({ s, onExited, onError }: { s: FocusSession; onExited: ()
         <form onSubmit={leave} className="space-y-2">
           <Input required minLength={10} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why are you breaking this session?" />
           <div className="flex gap-2">
-            <Button variant="danger">Break session</Button>
+            <Button variant="siren">Break session</Button>
             <Button type="button" variant="ghost" onClick={() => void cancel()}>Stay focused</Button>
           </div>
         </form>

@@ -162,6 +162,19 @@ await db.exec(`insert into tasks (id, user_id, area_id, title, kind, quota_minut
 ok('quota shortfall carries into next week',
   Number((await one(`select carried_in_minutes c from quota_ledger where task_id='dddddddd-0000-0000-0000-00000000000a' and week_start='2030-01-13'`)).c) === 140);
 
+// guardian device channel (0007)
+const reg = (await one(`select register_device('windows', 'laptop') as r`)).r;
+ok('register_device returns id + secret', reg.device_id && typeof reg.secret === 'string' && reg.secret.length >= 32);
+ok('only a hash is stored', (await one(`select secret_hash <> '${reg.secret}' and length(secret_hash) = 64 as ok from devices where id='${reg.device_id}'`)).ok);
+await expectErr('poll with wrong secret rejected', `select guardian_poll('${reg.device_id}', 'nope')`, /invalid device/);
+await db.exec(`insert into focus_sessions (id, user_id, planned_minutes) values ('eeeeeeee-0000-0000-0000-000000000003', ${U}, 30)`);
+const poll = (await one(`select guardian_poll('${reg.device_id}', '${reg.secret}') as p`)).p;
+ok('poll returns active session + rules', poll.session?.id === 'eeeeeeee-0000-0000-0000-000000000003' && Array.isArray(poll.rules) && poll.rules.length >= 1);
+ok('poll records heartbeat', Number((await one(`select count(*) c from session_devices where device_id='${reg.device_id}'`)).c) === 1);
+await db.exec(`select guardian_report('${reg.device_id}', '${reg.secret}', 'urge', 'youtube.com')`);
+ok('urge reported', Number((await one(`select count(*) c from urge_events where device_id='${reg.device_id}'`)).c) === 1);
+await expectErr('bad report type rejected', `select guardian_report('${reg.device_id}', '${reg.secret}', 'hack', 'x')`, /unknown report/);
+
 // audit
 ok('audit log populated', Number((await one(`select count(*) c from audit_log`)).c) > 0);
 

@@ -319,6 +319,8 @@ export type Database = {
           name: string
           platform: Database["public"]["Enums"]["device_platform"]
           push_token: string | null
+          revoked: boolean
+          secret_hash: string | null
           user_id: string
         }
         ComputedFields: never
@@ -330,6 +332,8 @@ export type Database = {
           name: string
           platform: Database["public"]["Enums"]["device_platform"]
           push_token?: string | null
+          revoked?: boolean
+          secret_hash?: string | null
           user_id: string
         }
         Update: {
@@ -340,6 +344,8 @@ export type Database = {
           name?: string
           platform?: Database["public"]["Enums"]["device_platform"]
           push_token?: string | null
+          revoked?: boolean
+          secret_hash?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1514,6 +1520,7 @@ export type Database = {
         }
         Returns: number
       }
+      fn_hash_secret: { Args: { p: string }; Returns: string }
       fn_kr_progress: {
         Args: { p_current: number; p_start: number; p_target: number }
         Returns: number
@@ -1521,6 +1528,27 @@ export type Database = {
       fn_pace: {
         Args: { p_expected: number; p_progress: number }
         Returns: number
+      }
+      guardian_poll: {
+        Args: { p_device_id: string; p_secret: string }
+        Returns: Json
+      }
+      guardian_report: {
+        Args: {
+          p_detail?: string
+          p_device_id: string
+          p_secret: string
+          p_target: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      register_device: {
+        Args: {
+          p_name: string
+          p_platform: Database["public"]["Enums"]["device_platform"]
+        }
+        Returns: Json
       }
     }
     Enums: {

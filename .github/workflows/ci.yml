@@ -44,6 +44,9 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sirenless/desktop build:guardian
+      - run: cargo test --release
+        working-directory: apps/guardian-svc
       - run: pnpm --filter @sirenless/desktop tauri build --no-bundle
         env:
           VITE_SUPABASE_URL: https://example.supabase.co

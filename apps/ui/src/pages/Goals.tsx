@@ -28,7 +28,7 @@ export function Goals() {
   return (
     <section className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Goals</h2>
+        <h2 className="font-serif text-4xl leading-none tracking-tight">Goals</h2>
         <Button onClick={() => setShowNew((s) => !s)}>{showNew ? 'Close' : 'New goal'}</Button>
       </div>
       {showNew && <NewGoal areas={areas} goals={goals} onDone={() => { setShowNew(false); void reload() }} />}
@@ -39,7 +39,7 @@ export function Goals() {
           .sort((x, y) => RANK[x.level as GoalLevel] - RANK[y.level as GoalLevel])
         return (
           <div key={a.id} className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-medium text-mute">
+            <h3 className="flex items-center gap-2 text-sm font-medium text-mist">
               <span className="inline-block h-2 w-2 rounded-full" style={{ background: a.color }} />
               {a.name} · weight {Math.round(Number(a.weight) * 100)}%
             </h3>
@@ -63,7 +63,7 @@ function GoalCard({ g, krs, onChange }: { g: GoalStatus; krs: KeyResult[]; onCha
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="font-medium">{g.title}</div>
-          <div className="text-xs text-mute">
+          <div className="text-xs text-mist">
             {LEVELS.find((l) => l.value === g.level)?.label} · {g.start_date} → {g.end_date}
           </div>
         </div>
@@ -104,12 +104,12 @@ function KrRow({ k, onChange }: { k: KeyResult; onChange: () => void }) {
   }
 
   return (
-    <div className="rounded-lg bg-navy-2 p-3">
+    <div className="rounded-lg bg-deck p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>{k.title}</span>
-        <span className="text-mute">
+        <span className="text-mist">
           {Number(k.current_value)} / {Number(k.target_value)} {k.unit}
-          {auto && <span className="ml-2 rounded bg-accent/15 px-1.5 text-xs text-accent">auto: {k.auto_source}</span>}
+          {auto && <span className="ml-2 rounded bg-tide/15 px-1.5 text-xs text-tide">auto: {k.auto_source}</span>}
         </span>
       </div>
       <div className="mt-2"><ProgressBar value={krProgress(k)} /></div>
@@ -142,7 +142,7 @@ function NewKr({ goalId, onDone }: { goalId: string; onDone: () => void }) {
     }
   }
   return (
-    <form onSubmit={save} className="grid gap-2 rounded-lg border border-line p-3 sm:grid-cols-5">
+    <form onSubmit={save} className="grid gap-2 rounded-lg border border-rope p-3 sm:grid-cols-5">
       <Field label="Key result"><Input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Chapters finished" /></Field>
       <Field label="Unit"><Input value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="chapters" /></Field>
       <Field label="Start"><Input type="number" step="any" required value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field>

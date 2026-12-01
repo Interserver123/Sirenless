@@ -23,8 +23,8 @@ export function Review() {
   return (
     <section className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold">Nightly review</h2>
-        <p className="text-sm text-mute">{day} · 5 minutes. Be honest; the numbers are only useful if they're true.</p>
+        <h2 className="font-serif text-4xl leading-none tracking-tight">Nightly review</h2>
+        <p className="text-sm text-mist">{day} · 5 minutes. Be honest; the numbers are only useful if they're true.</p>
       </div>
 
       <div className="space-y-2">
@@ -62,7 +62,7 @@ function CarryOver({ t, day, onDone }: { t: Task; day: string; onDone: () => voi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="font-medium">{t.title}</div>
-          <div className="text-xs text-mute">
+          <div className="text-xs text-mist">
             scheduled {t.scheduled_date} · {t.estimate_minutes ?? '?'} min
             {t.reschedule_count > 0 && ` · rescheduled ${t.reschedule_count}×`}
           </div>
@@ -74,7 +74,7 @@ function CarryOver({ t, day, onDone }: { t: Task; day: string; onDone: () => voi
         </div>
       </div>
       {t.reschedule_count >= 3 && mode === 'none' && (
-        <p className="text-xs text-warn">You've pushed this {t.reschedule_count} times. Shrink it or drop it. Pushing it again is avoidance.</p>
+        <p className="text-xs text-coral">You've pushed this {t.reschedule_count} times. Shrink it or drop it. Pushing it again is avoidance.</p>
       )}
       {mode === 'shrink' && (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run({ estimate_minutes: Number(estimate), scheduled_date: tomorrow, status: 'scheduled' }) }} className="flex items-end gap-2">
@@ -135,19 +135,19 @@ function ReviewForm({ day, initial, onSaved }: {
         <Field label="What went well?"><Input value={f.wins} onChange={(e) => setF({ ...f, wins: e.target.value })} /></Field>
         <Field label="What didn't happen?"><Input value={f.misses} onChange={(e) => setF({ ...f, misses: e.target.value })} /></Field>
         <div className="space-y-1">
-          <span className="text-xs text-mute">Why? (pick all that apply)</span>
+          <span className="text-xs text-mist">Why? (pick all that apply)</span>
           <div className="flex flex-wrap gap-2">
             {REASONS.map((r) => (
               <button type="button" key={r.value} onClick={() => toggle(r.value)}
-                className={`rounded-full border px-3 py-1 text-xs ${reasons.includes(r.value) ? 'border-accent bg-accent/15 text-accent' : 'border-line text-mute'}`}>
+                className={`rounded-full border px-3 py-1 text-xs ${reasons.includes(r.value) ? 'border-tide bg-tide/15 text-tide' : 'border-rope text-mist'}`}>
                 {r.label}
               </button>
             ))}
           </div>
         </div>
         <Field label="One lesson for tomorrow"><Input value={f.lesson} onChange={(e) => setF({ ...f, lesson: e.target.value })} /></Field>
-        <Button>Save review</Button>
-        {msg && <p className="text-sm text-ok">{msg}</p>}
+        <Button variant="lantern">Save review</Button>
+        {msg && <p className="text-sm text-kelp">{msg}</p>}
         <ErrorText msg={err} />
       </form>
     </Card>

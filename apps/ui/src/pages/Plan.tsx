@@ -17,10 +17,10 @@ export function Plan() {
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">Plan</h2>
-        <div className="flex gap-1 rounded-lg border border-line p-1">
+        <h2 className="font-serif text-4xl leading-none tracking-tight">Plan</h2>
+        <div className="flex gap-1 rounded-lg border border-rope p-1">
           {([['day', 'Tomorrow'], ['week', 'Week'], ['goals', 'Year → Month'], ['setup', 'Schedule setup']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`rounded-md px-3 py-1 text-sm ${tab === k ? 'bg-navy-2 text-ink' : 'text-mute'}`}>{l}</button>
+            <button key={k} onClick={() => setTab(k)} className={`rounded-md px-3 py-1 text-sm ${tab === k ? 'bg-deck text-foam' : 'text-mist'}`}>{l}</button>
           ))}
         </div>
       </div>
@@ -70,13 +70,13 @@ function Board({ from, n }: { from: string; n: number }) {
   return (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-sm text-mute">
+        <div className="text-sm text-mist">
           {n === 1 ? `Plan for ${from}` : `Next 7 days: ${from} → ${addDays(from, n - 1)}`} · deterministic scheduler, no AI cost.
           The draft changes nothing until you approve it.
         </div>
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => setDraft(plan(ctx.input))}>{draft ? 'Regenerate draft' : 'Generate draft'}</Button>
-          {draft && <Button disabled={busy} onClick={() => void approve()}>Approve draft</Button>}
+          <Button variant={draft ? 'ghost' : 'lantern'} onClick={() => setDraft(plan(ctx.input))}>{draft ? 'Regenerate draft' : 'Generate draft'}</Button>
+          {draft && <Button variant="lantern" disabled={busy} onClick={() => void approve()}>Approve draft</Button>}
         </div>
       </Card>
       <ErrorText msg={err} />
@@ -96,14 +96,14 @@ function DraftView({ draft, dates, title }: { draft: PlanOutput; dates: string[]
             <Card key={date} className="space-y-2">
               <div className="flex justify-between text-sm font-medium">
                 <span>{date} · {WEEKDAYS[new Date(date + 'T00:00').getDay()]}</span>
-                <span className="text-mute">{items.reduce((s, p) => s + p.minutes, 0)} min</span>
+                <span className="text-mist">{items.reduce((s, p) => s + p.minutes, 0)} min</span>
               </div>
               {items.length === 0 && <Empty>Nothing planned.</Empty>}
               {items.map((p, i) => (
                 <div key={i} className="flex justify-between gap-2 text-sm">
-                  <span className="tabular-nums text-mute">{p.start}</span>
+                  <span className="tabular-nums text-mist">{p.start}</span>
                   <span className="flex-1 truncate">{title.get(p.taskId)}</span>
-                  <span className="text-xs text-mute">{p.minutes}m · {p.reason}</span>
+                  <span className="text-xs text-mist">{p.minutes}m · {p.reason}</span>
                 </div>
               ))}
             </Card>
@@ -116,18 +116,18 @@ function DraftView({ draft, dates, title }: { draft: PlanOutput; dates: string[]
 }
 
 function Findings({ overflow, findings }: { overflow: { title: string; minutes: number; reason: string }[]; findings: { kind: string; message: string }[] }) {
-  if (overflow.length === 0 && findings.length === 0) return <Card className="text-sm text-ok">Plan health: no issues.</Card>
+  if (overflow.length === 0 && findings.length === 0) return <Card className="text-sm text-kelp">Plan health: no issues.</Card>
   return (
-    <Card className="space-y-2 border-warn/40">
+    <Card className="space-y-2 border-coral/30">
       {overflow.length > 0 && (
         <div>
-          <div className="text-sm font-medium text-warn">Didn't fit (you decide: cut, move, or accept)</div>
+          <div className="text-sm font-medium text-coral">Didn't fit (you decide: cut, move, or accept)</div>
           {overflow.map((o, i) => <p key={i} className="text-sm">• {o.title}: {o.minutes} min ({o.reason.replace('_', ' ')})</p>)}
         </div>
       )}
       {findings.length > 0 && (
         <div>
-          <div className="text-sm font-medium text-warn">Plan health</div>
+          <div className="text-sm font-medium text-coral">Plan health</div>
           {findings.map((f, i) => <p key={i} className="text-sm">• {f.message}</p>)}
         </div>
       )}
@@ -156,7 +156,7 @@ function Saved({ ctx, dates, onChange }: { ctx: PlanContext; dates: string[]; on
               <PlanRow key={i} it={it} date={date} locked={p?.status === 'locked'} editable={['one_off', 'deadline', 'habit'].includes(taskById.get(it.task_id)?.kind ?? '')} onChange={onChange} />
             ))}
             {p && Array.isArray(p.overflow) && p.overflow.length > 0 && (
-              <p className="text-xs text-warn">{p.overflow.length} task(s) didn't fit this plan.</p>
+              <p className="text-xs text-coral">{p.overflow.length} task(s) didn't fit this plan.</p>
             )}
           </Card>
         )
@@ -168,7 +168,7 @@ function Saved({ ctx, dates, onChange }: { ctx: PlanContext; dates: string[]; on
 function DayStatus({ plan: p, onChange }: { plan: DayPlan | undefined; onChange: () => void }) {
   const [err, setErr] = useState<string | null>(null)
   if (!p) return null
-  if (p.status === 'locked') return <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs text-accent">🔒 locked</span>
+  if (p.status === 'locked') return <span className="rounded-full bg-tide/15 px-2 py-0.5 text-xs text-tide">🔒 locked</span>
   async function lock() {
     try {
       must(await supabase.from('day_plans').update({ status: 'locked' }).eq('id', p!.id))
@@ -179,9 +179,9 @@ function DayStatus({ plan: p, onChange }: { plan: DayPlan | undefined; onChange:
   }
   return (
     <span className="flex items-center gap-2">
-      <span className="text-xs text-mute">draft</span>
+      <span className="text-xs text-mist">draft</span>
       <Button onClick={() => void lock()}>Lock day</Button>
-      {err && <span className="text-xs text-risk">{err}</span>}
+      {err && <span className="text-xs text-coral">{err}</span>}
     </span>
   )
 }
@@ -207,10 +207,10 @@ function PlanRow({ it, date, locked, editable, onChange }: { it: SavedItem; date
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="tabular-nums text-mute">{it.start}</span>
+        <span className="tabular-nums text-mist">{it.start}</span>
         <span className="flex-1 truncate">{it.title}</span>
-        <span className="text-xs text-mute">{it.minutes}m · {it.reason}</span>
-        {editable && !edit && <button className="text-xs text-accent" onClick={() => setEdit(true)}>{locked ? 'Change' : 'Edit'}</button>}
+        <span className="text-xs text-mist">{it.minutes}m · {it.reason}</span>
+        {editable && !edit && <button className="text-xs text-tide" onClick={() => setEdit(true)}>{locked ? 'Change' : 'Edit'}</button>}
       </div>
       {edit && (
         <form onSubmit={save} className="flex flex-wrap items-end gap-2">
@@ -218,7 +218,7 @@ function PlanRow({ it, date, locked, editable, onChange }: { it: SavedItem; date
           <Input type="time" value={s} onChange={(e) => setS(e.target.value)} className="max-w-28" />
           <Button>Pin here</Button>
           <Button type="button" variant="ghost" onClick={() => setEdit(false)}>Cancel</Button>
-          {locked && <span className="text-xs text-warn">This day is locked; the change is logged as a plan change.</span>}
+          {locked && <span className="text-xs text-coral">This day is locked; the change is logged as a plan change.</span>}
         </form>
       )}
       <ErrorText msg={err} />
@@ -253,7 +253,7 @@ function GoalTree() {
         const list = data.goals.filter((g) => g.level === lvl && g.status === 'active')
         return (
           <div key={lvl} className="space-y-2">
-            <h3 className="text-sm font-medium text-mute">{LEVEL_LABEL[lvl]}</h3>
+            <h3 className="text-sm font-medium text-mist">{LEVEL_LABEL[lvl]}</h3>
             {list.length === 0 && <Empty>No {LEVEL_LABEL[lvl].toLowerCase()} goals.</Empty>}
             {list.map((g) => (
               <Card key={g.id} className="space-y-2">
@@ -262,7 +262,7 @@ function GoalTree() {
                   <PaceBadge pace={pace(g.progress, g.expected)} />
                 </div>
                 <ProgressBar value={g.progress ?? 0} expected={g.expected} />
-                <div className="text-xs text-mute">{g.start_date} → {g.end_date}</div>
+                <div className="text-xs text-mist">{g.start_date} → {g.end_date}</div>
               </Card>
             ))}
           </div>
@@ -328,7 +328,7 @@ function Setup() {
           <Field label="Max focus minutes / day"><Input name="cap" type="number" min="30" max="1440" defaultValue={p?.daily_capacity_minutes ?? 360} /></Field>
           <div className="flex items-end"><Button>Save</Button></div>
         </form>
-        <p className="mt-2 text-xs text-mute">The planner uses 80% of free time inside this window, capped by your max minutes.</p>
+        <p className="mt-2 text-xs text-mist">The planner uses 80% of free time inside this window, capped by your max minutes.</p>
       </Card>
       <Card className="space-y-3">
         <div className="text-sm font-medium">Fixed weekly blocks (classes, recurring meetings)</div>
@@ -343,7 +343,7 @@ function Setup() {
         {data.blocks.map((b) => (
           <div key={b.id} className="flex items-center justify-between text-sm">
             <span>{WEEKDAYS[b.weekday]} {b.start_time.slice(0, 5)}–{b.end_time.slice(0, 5)} · {b.title}</span>
-            <button className="text-xs text-risk" onClick={() => void remove(b.id)}>Remove</button>
+            <button className="text-xs text-coral" onClick={() => void remove(b.id)}>Remove</button>
           </div>
         ))}
       </Card>

@@ -53,24 +53,32 @@ export function Dashboard() {
   return (
     <section className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="md:col-span-1">
-          <div className="text-xs text-mute">Overall score</div>
-          <div className="text-6xl font-semibold tabular-nums">{todayOverall?.score != null ? Math.round(Number(todayOverall.score)) : '—'}</div>
+        <div className="surface relative overflow-hidden rounded-[var(--radius-hero)] p-6 md:col-span-1">
+          <div className="text-xs tracking-wide text-mist">Overall score · {day}</div>
+          <div className="mt-2 font-serif text-[112px] leading-[0.9] text-lantern tabular-nums">
+            {todayOverall?.score != null ? Math.round(Number(todayOverall.score)) : '—'}
+          </div>
           {todayOverall && Number(todayOverall.penalty) > 0 && (
-            <div className="text-xs text-risk">−{Number(todayOverall.penalty)} penalty (broken sessions)</div>
+            <div className="mt-2 text-xs text-siren">−{Number(todayOverall.penalty)} for broken sessions this week</div>
           )}
-          {todayOverall?.score == null && <div className="mt-1 text-xs text-mute">Add goals with key results and plan tasks to get a score.</div>}
-        </Card>
-        <Card className="md:col-span-2">
-          <div className="mb-2 text-xs text-mute">Last 30 days</div>
+          {todayOverall?.score == null && <div className="mt-2 text-xs text-mist">Add a goal with a key result and plan a task to get a score.</div>}
+        </div>
+        <div className="surface rounded-[var(--radius-hero)] p-6 md:col-span-2">
+          <div className="mb-3 flex items-center justify-between text-xs text-mist">
+            <span>Tide · last 30 days</span>
+            <span className="flex items-center gap-3">
+              <span className="flex items-center gap-1.5"><span className="h-px w-4 bg-tide" />score</span>
+              <span className="flex items-center gap-1.5"><span className="h-px w-4 border-t border-dashed border-foam/40" />horizon (70)</span>
+            </span>
+          </div>
           <Trend points={overall} />
-        </Card>
+        </div>
       </div>
 
       {warnings.length > 0 && (
-        <Card className="space-y-1 border-warn/40">
-          <div className="text-sm font-medium text-warn">Coach</div>
-          {warnings.map((w) => <p key={w} className="text-sm">{w}</p>)}
+        <Card className="space-y-2">
+          <div className="text-xs tracking-wide text-mist">Coach</div>
+          {warnings.map((w) => <p key={w} className="text-sm leading-relaxed">{w}</p>)}
         </Card>
       )}
 
@@ -86,7 +94,7 @@ export function Dashboard() {
                 <span className="text-2xl tabular-nums">{s?.score != null ? Math.round(Number(s.score)) : '—'}</span>
               </div>
               <PaceBadge pace={s?.pace == null ? null : Number(s.pace)} />
-              <div className="grid grid-cols-2 gap-1 text-xs text-mute">
+              <div className="grid grid-cols-2 gap-1 text-xs text-mist">
                 <span>Execution {pct(s?.execution)}</span>
                 <span>Consistency {pct(s?.consistency)}</span>
                 <span>Alignment {pct(s?.alignment)}</span>
@@ -107,7 +115,7 @@ export function Dashboard() {
               <PaceBadge pace={pace(g.progress, g.expected)} />
             </div>
             <ProgressBar value={g.progress ?? 0} expected={g.expected} />
-            <div className="text-xs text-mute">done {pct(g.progress)} · expected by today {pct(g.expected)} · ends {g.end_date}</div>
+            <div className="text-xs text-mist">done {pct(g.progress)} · expected by today {pct(g.expected)} · ends {g.end_date}</div>
           </Card>
         ))}
       </div>
@@ -126,10 +134,21 @@ function Trend({ points }: { points: Snapshot[] }) {
     const x = i * step, y = h - (v / 100) * h
     d += d ? ` L${x},${y}` : `M${x},${y}`
   })
+  // area under the line fades into the sea (the only decorative gradient allowed)
+  const first = vals.findIndex((v) => v != null)
+  const last = vals.length - 1 - [...vals].reverse().findIndex((v) => v != null)
+  const area = `${d} L${last * step},${h} L${first * step},${h} Z`
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-28 w-full" preserveAspectRatio="none">
-      <line x1="0" x2={w} y1={h * 0.3} y2={h * 0.3} stroke="currentColor" className="text-line" strokeDasharray="4 4" />
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="2.5" className="text-accent" vectorEffect="non-scaling-stroke" />
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-32 w-full" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="tide-fade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--color-tide)" stopOpacity="0.22" />
+          <stop offset="1" stopColor="var(--color-tide)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#tide-fade)" />
+      <line x1="0" x2={w} y1={h * 0.3} y2={h * 0.3} stroke="var(--color-foam)" strokeOpacity="0.35" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" stroke="var(--color-tide)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
