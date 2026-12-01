@@ -16,6 +16,10 @@ import { Plan } from './pages/Plan'
 import { Review } from './pages/Review'
 import { Settings } from './pages/Settings'
 import { Today } from './pages/Today'
+import { lazy, Suspense } from 'react'
+
+// DEV ONLY visual preview (tree-shaken out of production builds)
+const DashboardPreview = import.meta.env.DEV ? lazy(() => import('./dev/DashboardPreview').then((m) => ({ default: m.DashboardPreview }))) : null
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -71,6 +75,7 @@ export default function App() {
     }
   }, [session])
 
+  if (DashboardPreview && location.hash === '#/_preview/dashboard') return <Suspense fallback={null}><DashboardPreview /></Suspense>
   if (session === undefined) return <div className="p-6 text-mist">Loading…</div>
   if (!session) return <Login />
 
