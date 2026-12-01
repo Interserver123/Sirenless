@@ -17,7 +17,10 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-type Part = { type: 'text'; text: string } | { type: 'file'; file: { filename: string; file_data: string } }
+type Part =
+  | { type: 'text'; text: string }
+  | { type: 'file'; file: { filename: string; file_data: string } }
+  | { type: 'input_audio'; input_audio: { data: string; format: string } }
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string | Part[] }
 
 /** Pull the first JSON object out of a model reply. */
@@ -212,6 +215,22 @@ Deno.serve(async (req) => {
       return json({ items })
     }
 
+    if (task === 'transcribe') {
+      // voice typing (desktop): base64 16 kHz mono WAV, capped at ~3 min
+      const audio = String(body.audio ?? '')
+      if (!audio || audio.length > 8_000_000) throw new HttpError(400, 'recording missing or longer than 3 minutes')
+      const text = await callModel(admin, userId, 'transcribe', [
+        {
+          role: 'system',
+          content:
+            'Transcribe the speech exactly as spoken. The speaker mixes Bangla and English. Write Bangla words in Bangla script and English words in English. ' +
+            'Do not translate, summarise, answer or add anything. Output only the transcript text.',
+        },
+        { role: 'user', content: [{ type: 'input_audio', input_audio: { data: audio, format: 'wav' } }] },
+      ])
+      return json({ text })
+    }
+
     if (task === 'goal_draft') {
       const { data: areas } = await admin.from('life_areas').select('name, weight').eq('user_id', userId).eq('archived', false).order('sort')
       const draft = extractJson<{ goals: unknown[] }>(await callModel(admin, userId, 'goal_draft', [
@@ -219,6 +238,7 @@ Deno.serve(async (req) => {
           role: 'system',
           content:
             `You turn a person's description of their life and ambitions into a measurable plan. Today is ${day}.\n` +
+            'The description may be messy, voice-typed, in Bangla, Banglish or English, or a mix. Understand it fully, but write every title, why and unit in clear, short English.\n' +
             `Life areas (use these exact names): ${(areas ?? []).map((a) => `${a.name} (${Math.round(Number(a.weight) * 100)}%)`).join(', ')}.\n` +
             'Rules: max 2 goals per area; horizons "half" (6 months) or "month"; every goal has 1-3 key results with a number, unit, start and target; ' +
             'targets must be realistic for the hours they describe (be conservative; most people overcommit); prefer leading indicators (hours, topics, outreach) over lagging ones (CGPA, revenue). ' +

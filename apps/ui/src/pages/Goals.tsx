@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { GoalDraft } from '../components/GoalDraft'
+import { GoalDraft, type Draft } from '../components/GoalDraft'
 import { Button, Card, Empty, ErrorText, Field, Input, PaceBadge, ProgressBar, Select } from '../components/ui'
 import { krProgress, loadAreas, loadGoals, loadKrs, pace, uid } from '../lib/data'
 import { addDays, today } from '../lib/dates'
 import { supabase } from '../lib/supabase'
-import type { AutoSource, Curve, GoalLevel, GoalStatus, KeyResult } from '../lib/types'
+import type { Area, AutoSource, Curve, GoalLevel, GoalStatus, KeyResult } from '../lib/types'
 import { friendly, must, useLoad } from '../lib/useLoad'
 
 const LEVELS: { value: GoalLevel; label: string; days: number }[] = [
@@ -20,72 +20,123 @@ export function Goals() {
     const [areas, goals, krs] = await Promise.all([loadAreas(), loadGoals(), loadKrs()])
     return { areas, goals, krs }
   })
-  const [showNew, setShowNew] = useState(false)
 
   if (error) return <ErrorText msg={error} />
   if (!data) return <Empty>Loading…</Empty>
-  const { areas, goals, krs } = data
+  return <GoalsBoard {...data} onChange={() => void reload()} />
+}
+
+/** Presentational board (also used by the dev preview). */
+export function GoalsBoard({ areas, goals, krs, onChange, draft }: { areas: Area[]; goals: GoalStatus[]; krs: KeyResult[]; onChange: () => void; draft?: Draft }) {
+  const [showNew, setShowNew] = useState(false)
+  const live = goals.filter((g) => g.status !== 'abandoned')
+  const paces = live.map((g) => pace(g.progress, g.expected))
+  const count = {
+    onTrack: paces.filter((p) => p != null && p >= 1).length,
+    behind: paces.filter((p) => p != null && p >= 0.7 && p < 1).length,
+    atRisk: paces.filter((p) => p != null && p < 0.7).length,
+  }
+  const charted = areas.filter((a) => live.some((g) => g.area_id === a.id))
+  const uncharted = areas.filter((a) => !live.some((g) => g.area_id === a.id))
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-serif text-4xl leading-none tracking-tight">Goals</h2>
-        <div className="flex gap-2">
-          <Button variant={goals.length === 0 ? 'lantern' : 'primary'} onClick={() => setShowNew((s) => !s)}>{showNew ? 'Close' : 'New goal'}</Button>
+    <section className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-xs tracking-[0.18em] text-mist uppercase">The course</div>
+          <h2 className="mt-1 font-serif text-5xl leading-none tracking-tight">Goals</h2>
+          <p className="mt-3 text-sm text-mist">
+            {live.length === 0 ? (
+              'Nothing charted yet. Start by saying what the next six months should hold.'
+            ) : (
+              <>
+                <span className="text-foam">{live.length}</span> active
+                {count.onTrack > 0 && <> · <span className="text-kelp">{count.onTrack} on track</span></>}
+                {count.behind > 0 && <> · <span className="text-lantern">{count.behind} behind</span></>}
+                {count.atRisk > 0 && <> · <span className="text-coral">{count.atRisk} at risk</span></>}
+              </>
+            )}
+          </p>
         </div>
+        <Button variant="ghost" onClick={() => setShowNew((s) => !s)}>{showNew ? 'Close manual form' : '+ Goal by hand'}</Button>
       </div>
-      <GoalDraft areas={areas} onDone={() => void reload()} />
-      {showNew && <NewGoal areas={areas} goals={goals} onDone={() => { setShowNew(false); void reload() }} />}
 
-      {areas.map((a) => {
-        const list = goals
-          .filter((g) => g.area_id === a.id && g.status !== 'abandoned')
+      <GoalDraft areas={areas} onDone={onChange} startOpen={live.length === 0} initialDraft={draft} />
+      {showNew && <NewGoal areas={areas} goals={goals} onDone={() => { setShowNew(false); onChange() }} />}
+
+      {charted.map((a) => {
+        const list = live
+          .filter((g) => g.area_id === a.id)
           .sort((x, y) => RANK[x.level as GoalLevel] - RANK[y.level as GoalLevel])
         return (
-          <div key={a.id} className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-medium text-mist">
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: a.color }} />
-              {a.name} · weight {Math.round(Number(a.weight) * 100)}%
-            </h3>
-            {list.length === 0 ? (
-              <Empty>No goals in this area yet.</Empty>
-            ) : (
-              list.map((g) => <GoalCard key={g.id} g={g} krs={krs.filter((k) => k.goal_id === g.id)} onChange={reload} />)
-            )}
+          <div key={a.id} className="space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="h-4 w-1 rounded-full" style={{ background: a.color }} />
+              <h3 className="text-sm font-medium">{a.name}</h3>
+              <span className="text-xs text-mist">weight {Math.round(Number(a.weight) * 100)}% · {list.length} goal{list.length === 1 ? '' : 's'}</span>
+              <span className="h-px flex-1 bg-rope" />
+            </div>
+            <div className="grid gap-3 xl:grid-cols-2">
+              {list.map((g) => <GoalCard key={g.id} g={g} color={a.color} krs={krs.filter((k) => k.goal_id === g.id)} onChange={onChange} />)}
+            </div>
           </div>
         )
       })}
+
+      {uncharted.length > 0 && live.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-dashed border-rope px-4 py-3 text-xs text-mist">
+          <span>Uncharted:</span>
+          {uncharted.map((a) => (
+            <span key={a.id} className="inline-flex items-center gap-1.5 rounded-full bg-deck px-2.5 py-1 text-foam/80">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: a.color }} />{a.name}
+            </span>
+          ))}
+          <span>· every area with weight needs at least one goal, or its score stays empty.</span>
+        </div>
+      )}
     </section>
   )
 }
 
-function GoalCard({ g, krs, onChange }: { g: GoalStatus; krs: KeyResult[]; onChange: () => void }) {
+function daysLeft(end: string | null): number | null {
+  if (!end) return null
+  return Math.round((new Date(end + 'T00:00').getTime() - new Date(today() + 'T00:00').getTime()) / 864e5)
+}
+const fmtDate = (d: string | null) => (d ? new Date(d + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '?')
+
+function GoalCard({ g, color, krs, onChange }: { g: GoalStatus; color: string; krs: KeyResult[]; onChange: () => void }) {
   const [addKr, setAddKr] = useState(false)
   const p = pace(g.progress, g.expected)
+  const pct = Math.round(Math.min(1, Math.max(0, g.progress ?? 0)) * 100)
+  const left = daysLeft(g.end_date)
   return (
-    <Card className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="font-medium">{g.title}</div>
-          <div className="text-xs text-mist">
-            {LEVELS.find((l) => l.value === g.level)?.label} · {g.start_date} → {g.end_date}
+    <div className="surface relative space-y-4 overflow-hidden rounded-[var(--radius-card)] p-5 pl-6">
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-mist">
+            <span className="rounded-full border border-rope px-2 py-0.5">{LEVELS.find((l) => l.value === g.level)?.label}</span>
+            <span className="font-mono">{fmtDate(g.start_date)} → {fmtDate(g.end_date)}</span>
+            {left != null && <span className={left < 0 ? 'text-coral' : ''}>{left < 0 ? `${-left} d past end` : `${left} d left`}</span>}
           </div>
+          <div className="mt-2 text-[15px] leading-snug font-medium">{g.title}</div>
         </div>
-        <PaceBadge pace={p} />
+        <div className="shrink-0 text-right">
+          <div className="font-serif text-4xl leading-none tabular-nums">{pct}<span className="text-xl text-mist">%</span></div>
+          <div className="mt-1.5"><PaceBadge pace={p} /></div>
+        </div>
       </div>
       <ProgressBar value={g.progress ?? 0} expected={g.expected} />
       <div className="space-y-2">
-        {krs.map((k) => (
-          <KrRow key={k.id} k={k} onChange={onChange} />
-        ))}
-        {krs.length === 0 && <Empty>Add a key result. A goal without a measurable result can't be scored.</Empty>}
+        {krs.map((k) => <KrRow key={k.id} k={k} onChange={onChange} />)}
+        {krs.length === 0 && <p className="text-xs text-coral">No key result yet. A goal without a number can't be scored.</p>}
       </div>
       {addKr ? (
         <NewKr goalId={g.id!} onDone={() => { setAddKr(false); onChange() }} />
       ) : (
-        <Button variant="ghost" onClick={() => setAddKr(true)}>+ Key result</Button>
+        <button onClick={() => setAddKr(true)} className="text-xs text-mist hover:text-tide">+ Key result</button>
       )}
-    </Card>
+    </div>
   )
 }
 

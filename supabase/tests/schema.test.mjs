@@ -176,6 +176,7 @@ ok('urge reported', Number((await one(`select count(*) c from urge_events where 
 await expectErr('bad report type rejected', `select guardian_report('${reg.device_id}', '${reg.secret}', 'hack', 'x')`, /unknown report/);
 
 // AI layer (0009)
+ok('transcribe route uses an audio-capable model', (await one(`select model_chain[1] m from ai_model_routes where task_key='transcribe'`)).m.startsWith('google/gemini'));
 ok('real model routes seeded (incl. goal_draft)', Number((await one(`select count(*) c from ai_model_routes where model_chain[1] like 'anthropic/%' or model_chain[1] like 'deepseek/%'`)).c) === 9);
 await db.exec(`insert into media_requests (id, user_id, url, video_id, reason, status, decided_by)
   values ('aaaaaaaa-1111-0000-0000-000000000001', ${U}, 'https://youtu.be/dQw4w9WgXcQ', 'dQw4w9WgXcQ', 'explains the derivation I am stuck on', 'approved', 'user')`);

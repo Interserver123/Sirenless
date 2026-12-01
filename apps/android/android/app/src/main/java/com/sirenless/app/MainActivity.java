@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(GuardianPlugin.class);
+        registerPlugin(VoicePlugin.class);
         super.onCreate(savedInstanceState);
         // keep Guardian running whenever the app is opened (it also starts on boot)
         if (GuardianState.configured(this)) GuardianService.start(this);

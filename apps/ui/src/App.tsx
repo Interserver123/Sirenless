@@ -20,6 +20,7 @@ import { lazy, Suspense } from 'react'
 
 // DEV ONLY visual preview (tree-shaken out of production builds)
 const DashboardPreview = import.meta.env.DEV ? lazy(() => import('./dev/DashboardPreview').then((m) => ({ default: m.DashboardPreview }))) : null
+const GoalsPreview = import.meta.env.DEV ? lazy(() => import('./dev/GoalsPreview').then((m) => ({ default: m.GoalsPreview }))) : null
 const TodayPreview = import.meta.env.DEV ? lazy(() => import('./dev/TodayPreview').then((m) => ({ default: m.TodayPreview }))) : null
 const FocusPreview = import.meta.env.DEV ? lazy(() => import('./dev/FocusPreview').then((m) => ({ default: m.FocusPreview }))) : null
 
@@ -77,6 +78,7 @@ export default function App() {
     }
   }, [session])
 
+  if (GoalsPreview && location.hash.startsWith('#/_preview/goals')) return <Suspense fallback={null}><GoalsPreview /></Suspense>
   if (TodayPreview && location.hash === '#/_preview/today') return <Suspense fallback={null}><TodayPreview /></Suspense>
   if (FocusPreview && location.hash.startsWith('#/_preview/focus')) return <Suspense fallback={null}><FocusPreview /></Suspense>
   if (DashboardPreview && location.hash === '#/_preview/dashboard') return <Suspense fallback={null}><DashboardPreview /></Suspense>
