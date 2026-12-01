@@ -80,6 +80,13 @@ await expectErr('block rule insert frozen in session',
 await db.exec(`update focus_sessions set exit_requested_at = now() where id='eeeeeeee-0000-0000-0000-000000000001'`);
 await expectErr('instant emergency exit rejected',
   `update focus_sessions set status='broken', exit_reason='urge to scroll reels' where id='eeeeeeee-0000-0000-0000-000000000001'`, /3-minute/);
+// 0005: client can't back-date the exit request
+await db.exec(`update focus_sessions set exit_requested_at = null where id='eeeeeeee-0000-0000-0000-000000000001';
+  update focus_sessions set exit_requested_at = now() - interval '1 hour' where id='eeeeeeee-0000-0000-0000-000000000001'`);
+ok('exit request stamped with server time',
+  (await one(`select exit_requested_at > now() - interval '1 minute' as f from focus_sessions where id='eeeeeeee-0000-0000-0000-000000000001'`)).f);
+await expectErr('back-dated exit still rejected',
+  `update focus_sessions set status='broken', exit_reason='urge to scroll reels' where id='eeeeeeee-0000-0000-0000-000000000001'`, /3-minute/);
 
 // Simulate 60 real minutes (test-only: bypass trigger as superuser)
 await db.exec(`alter table focus_sessions disable trigger trg_session_complete;
@@ -124,6 +131,14 @@ ok('academic pace 0.80', Number(academic.pace) === 0.8);
 ok('academic score 77.1', Number(academic.score) === 77.1);
 const overall = snaps.find(r => r.area_id === null);
 ok('overall has tamper penalty 5', Number(overall.penalty) === 5);
+
+// new user bootstrap (0004)
+await db.exec(`insert into auth.users values ('22222222-2222-2222-2222-222222222222')`);
+ok('new user gets profile + 5 default areas',
+  Number((await one(`select count(*) c from life_areas where user_id='22222222-2222-2222-2222-222222222222'`)).c) === 5 &&
+  Number((await one(`select count(*) c from profiles where id='22222222-2222-2222-2222-222222222222'`)).c) === 1);
+await db.exec(`select compute_my_score(current_date)`);
+ok('compute_my_score works for caller', Number((await one(`select count(*) c from score_snapshots where user_id=${U} and snap_date=current_date`)).c) >= 1);
 
 // audit
 ok('audit log populated', Number((await one(`select count(*) c from audit_log`)).c) > 0);

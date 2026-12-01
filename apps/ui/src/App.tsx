@@ -1,11 +1,16 @@
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router'
 import { supabase } from './lib/supabase'
 import { useSession } from './lib/useSession'
+import { Dashboard } from './pages/Dashboard'
+import { Focus } from './pages/Focus'
+import { Goals } from './pages/Goals'
 import { Login } from './pages/Login'
 import { Placeholder } from './pages/Placeholder'
+import { Review } from './pages/Review'
 import { Today } from './pages/Today'
 
 const NAV = [
+  { to: '/dashboard', label: 'Dashboard' },
   { to: '/today', label: 'Today' },
   { to: '/focus', label: 'Focus' },
   { to: '/plan', label: 'Plan' },
@@ -45,13 +50,14 @@ export default function App() {
         </nav>
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
           <Routes>
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/today" element={<Today />} />
-            <Route path="/focus" element={<Placeholder title="Focus" phase="Phase 1 (timer) and Phase 3–4 (Guardian blocking)" />} />
+            <Route path="/focus" element={<Focus />} />
             <Route path="/plan" element={<Placeholder title="Plan" phase="Phase 2 (Year → 6M → Month → Week → Day)" />} />
-            <Route path="/goals" element={<Placeholder title="Goals" phase="Phase 1" />} />
+            <Route path="/goals" element={<Goals />} />
             <Route path="/habits" element={<Placeholder title="Habits" phase="Phase 6" />} />
-            <Route path="/review" element={<Placeholder title="Review" phase="Phase 1" />} />
-            <Route path="*" element={<Navigate to="/today" replace />} />
+            <Route path="/review" element={<Review />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>
       </div>

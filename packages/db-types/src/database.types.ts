@@ -1464,6 +1464,7 @@ export type Database = {
       }
     }
     Functions: {
+      compute_my_score: { Args: { p_date?: string }; Returns: undefined }
       fn_compute_snapshot: {
         Args: { p_date: string; p_user: string }
         Returns: undefined
