@@ -146,7 +146,7 @@ No emoji in the interface. Bangla and English input are both accepted; the inter
 
 - **Dashboard:** one serif score in lantern, the Horizon chart (30-day tide line against the pace line), area cards as quiet hull tiles with a single status word.
 - **Today:** the Mast, a vertical timeline with session blocks hung on it; the next block is the only lit element.
-- **Focus:** a full-bleed ink screen with a 112 px mono timer, a tide ring (optional breath), the parking lot below, and the emergency exit as plain small text.
+- **Focus room:** a full-bleed scene (night sea with moonlight on the water, rain on glass, aurora, dusk, abyss, or your own photo under a legibility scrim) with one of three timer faces: *Ring*, *Monolith* (giant mono digits) or *Horizon* (a dot crossing the horizon line). Controls sit in a floating dock that fades after 3 s of stillness. Notes, tutorials and the emergency exit live in a side drawer, so nothing but the work is on screen. Ambient sound is synthesised on the device (rain, sea, wind, fire, brown/pink noise, "night pads" generative music): no files, no licences, works offline, mixable, always fades in and out so nothing ever startles. Scene motion is slow and low-amplitude, and stops under `prefers-reduced-motion`.
 - **Guardian:** a status line ("Guardian armed · 18 rules · last heartbeat 9 s ago"), the rules list with pending changes shown as "takes effect in 23 h".
 
 ---

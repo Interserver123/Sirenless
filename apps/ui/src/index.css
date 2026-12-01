@@ -65,6 +65,23 @@ body {
 }
 .breath { animation: breath 10s var(--ease-calm) infinite; }
 
+/* Focus scenes: slow, low-amplitude motion only (calm, not stimulating) */
+@keyframes scene-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.scene-wave { animation: scene-wave 40s linear infinite; }
+@keyframes scene-rain { from { transform: translateY(0); } to { transform: translateY(130vh); } }
+.scene-rain { animation: scene-rain 1s linear infinite; }
+@keyframes scene-aurora {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50%      { transform: translate(8%, 6%) scale(1.12); }
+}
+.scene-aurora { animation: scene-aurora 36s ease-in-out infinite; }
+@keyframes scene-twinkle { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.7; } }
+.scene-twinkle { animation: scene-twinkle 6s ease-in-out infinite; }
+
+/* controls fade away while you work; any movement brings them back */
+.chrome { transition: opacity 600ms var(--ease-calm); }
+.chrome-hidden { opacity: 0; pointer-events: none; }
+
 :focus-visible { outline: 2px solid var(--color-tide); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {

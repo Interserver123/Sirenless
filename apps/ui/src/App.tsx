@@ -20,6 +20,7 @@ import { lazy, Suspense } from 'react'
 
 // DEV ONLY visual preview (tree-shaken out of production builds)
 const DashboardPreview = import.meta.env.DEV ? lazy(() => import('./dev/DashboardPreview').then((m) => ({ default: m.DashboardPreview }))) : null
+const FocusPreview = import.meta.env.DEV ? lazy(() => import('./dev/FocusPreview').then((m) => ({ default: m.FocusPreview }))) : null
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -75,6 +76,7 @@ export default function App() {
     }
   }, [session])
 
+  if (FocusPreview && location.hash.startsWith('#/_preview/focus')) return <Suspense fallback={null}><FocusPreview /></Suspense>
   if (DashboardPreview && location.hash === '#/_preview/dashboard') return <Suspense fallback={null}><DashboardPreview /></Suspense>
   if (session === undefined) return <div className="p-6 text-mist">Loading…</div>
   if (!session) return <Login />
