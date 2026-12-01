@@ -184,6 +184,9 @@ importers:
       '@sirenless/db-types':
         specifier: workspace:*
         version: link:../../packages/db-types
+      '@sirenless/scheduler':
+        specifier: workspace:*
+        version: link:../../packages/scheduler
       '@supabase/supabase-js':
         specifier: ^2.120.0
         version: 2.120.0

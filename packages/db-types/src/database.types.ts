@@ -241,6 +241,7 @@ export type Database = {
         Row: {
           health: NonNullable<Json>
           id: string
+          items: NonNullable<Json>
           locked_at: string | null
           overflow: NonNullable<Json>
           plan_date: string
@@ -252,6 +253,7 @@ export type Database = {
         Insert: {
           health?: NonNullable<Json>
           id?: string
+          items?: NonNullable<Json>
           locked_at?: string | null
           overflow?: NonNullable<Json>
           plan_date: string
@@ -262,6 +264,7 @@ export type Database = {
         Update: {
           health?: NonNullable<Json>
           id?: string
+          items?: NonNullable<Json>
           locked_at?: string | null
           overflow?: NonNullable<Json>
           plan_date?: string
@@ -376,6 +379,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      fixed_blocks: {
+        Row: {
+          active: boolean
+          end_time: string
+          id: string
+          start_time: string
+          title: string
+          user_id: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          end_time: string
+          id?: string
+          start_time: string
+          title: string
+          user_id: string
+          weekday: number
+        }
+        Update: {
+          active?: boolean
+          end_time?: string
+          id?: string
+          start_time?: string
+          title?: string
+          user_id?: string
+          weekday?: number
+        }
+        Relationships: []
       }
       focus_sessions: {
         Row: {
@@ -1464,6 +1498,7 @@ export type Database = {
       }
     }
     Functions: {
+      apply_day_plans: { Args: { p_plans: Json }; Returns: number }
       compute_my_score: { Args: { p_date?: string }; Returns: undefined }
       fn_compute_snapshot: {
         Args: { p_date: string; p_user: string }

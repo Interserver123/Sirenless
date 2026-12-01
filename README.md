@@ -29,4 +29,4 @@ pnpm test       # schema + unit tests
 pnpm typecheck
 ```
 
-Status: **Phase 0** and **Phase 1 (MVP core)** done: goals / key results, tasks with proof-of-work, focus sessions with emergency-exit friction, nightly review with carry-over, SQL-scored dashboard. Next is Phase 2 (planner).
+Status: **Phases 0–2 done**: MVP core (goals, proof-of-work tasks, focus sessions, nightly review, SQL-scored dashboard) and the deterministic planner (draft → approve → lock, spaced quota sessions, deadline feasibility, plan health). Next is Phase 3 (Guardian Android).

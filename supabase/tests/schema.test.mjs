@@ -140,6 +140,28 @@ ok('new user gets profile + 5 default areas',
 await db.exec(`select compute_my_score(current_date)`);
 ok('compute_my_score works for caller', Number((await one(`select count(*) c from score_snapshots where user_id=${U} and snap_date=current_date`)).c) >= 1);
 
+// planner (0006)
+await db.exec(`insert into tasks (id, user_id, area_id, title, kind, estimate_minutes)
+  values ('dddddddd-0000-0000-0000-000000000009', ${U}, 'aaaaaaaa-0000-0000-0000-000000000001', 'plan me', 'one_off', 30)`);
+const applied = await one(`select apply_day_plans('[{"date":"2030-01-02","items":[{"task_id":"dddddddd-0000-0000-0000-000000000009","start":"09:00","minutes":30,"reason":"one_off"}],"overflow":[],"health":{}}]'::jsonb) as n`);
+const pt = await one(`select scheduled_date::text d, scheduled_start::text s, status from tasks where id='dddddddd-0000-0000-0000-000000000009'`);
+ok('apply_day_plans schedules the task', applied.n === 1 && pt.d === '2030-01-02' && pt.s === '09:00:00' && pt.status === 'scheduled');
+ok('apply_day_plans audited as scheduler',
+  Number((await one(`select count(*) c from audit_log where row_id='dddddddd-0000-0000-0000-000000000009' and actor='scheduler'`)).c) >= 1);
+await db.exec(`update tasks set pinned = true, scheduled_start = '15:00' where id='dddddddd-0000-0000-0000-000000000009'`);
+await db.exec(`select apply_day_plans('[{"date":"2030-01-03","items":[{"task_id":"dddddddd-0000-0000-0000-000000000009","start":"08:00","minutes":30}]}]'::jsonb)`);
+ok('pinned task not moved by scheduler', (await one(`select scheduled_start::text s from tasks where id='dddddddd-0000-0000-0000-000000000009'`)).s === '15:00:00');
+await db.exec(`update day_plans set status='locked' where plan_date='2030-01-02'`);
+await expectErr('locked plan cannot unlock', `update day_plans set status='draft' where plan_date='2030-01-02'`, /cannot be unlocked/);
+await db.exec(`select apply_day_plans('[{"date":"2030-01-02","items":[]}]'::jsonb)`);
+ok('apply skips locked day', (await one(`select jsonb_array_length(items) n from day_plans where plan_date='2030-01-02'`)).n === 1);
+await db.exec(`insert into tasks (id, user_id, area_id, title, kind, quota_minutes_week)
+  values ('dddddddd-0000-0000-0000-00000000000a', ${U}, 'aaaaaaaa-0000-0000-0000-000000000001', 'robotics', 'quota', 240);
+  insert into quota_ledger (user_id, task_id, week_start, quota_minutes, done_minutes) values (${U}, 'dddddddd-0000-0000-0000-00000000000a', '2030-01-06', 240, 100);
+  insert into quota_ledger (user_id, task_id, week_start, quota_minutes, done_minutes) values (${U}, 'dddddddd-0000-0000-0000-00000000000a', '2030-01-13', 240, 0);`);
+ok('quota shortfall carries into next week',
+  Number((await one(`select carried_in_minutes c from quota_ledger where task_id='dddddddd-0000-0000-0000-00000000000a' and week_start='2030-01-13'`)).c) === 140);
+
 // audit
 ok('audit log populated', Number((await one(`select count(*) c from audit_log`)).c) > 0);
 

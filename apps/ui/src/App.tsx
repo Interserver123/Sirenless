@@ -6,6 +6,7 @@ import { Focus } from './pages/Focus'
 import { Goals } from './pages/Goals'
 import { Login } from './pages/Login'
 import { Placeholder } from './pages/Placeholder'
+import { Plan } from './pages/Plan'
 import { Review } from './pages/Review'
 import { Today } from './pages/Today'
 
@@ -53,7 +54,7 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/today" element={<Today />} />
             <Route path="/focus" element={<Focus />} />
-            <Route path="/plan" element={<Placeholder title="Plan" phase="Phase 2 (Year → 6M → Month → Week → Day)" />} />
+            <Route path="/plan" element={<Plan />} />
             <Route path="/goals" element={<Goals />} />
             <Route path="/habits" element={<Placeholder title="Habits" phase="Phase 6" />} />
             <Route path="/review" element={<Review />} />

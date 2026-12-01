@@ -11,25 +11,32 @@ export function Today() {
   const day = today()
   const nav = useNavigate()
   const { data, error, reload } = useLoad(async () => {
-    const [tasks, areas, krs, profile] = await Promise.all([
+    const [dayTasks, areas, krs, profile, dayPlan] = await Promise.all([
       loadDayTasks(day),
       loadAreas(),
       loadKrs(),
       supabase.from('profiles').select('daily_capacity_minutes').maybeSingle().then(maybe),
+      supabase.from('day_plans').select('*').eq('plan_date', day).maybeSingle().then(maybe),
     ])
+    // routine + quota sessions live in the day plan, not in tasks.scheduled_date
+    const items = (dayPlan?.items as { task_id: string; start: string; minutes: number }[] | undefined) ?? []
+    const planned = new Map(items.map((i) => [i.task_id, i]))
+    const missing = items.map((i) => i.task_id).filter((id) => !dayTasks.some((t) => t.id === id))
+    const extra = missing.length ? must(await supabase.from('tasks').select('*').in('id', missing).in('status', ['todo', 'scheduled', 'in_progress'])) : []
+    const tasks = [...dayTasks, ...extra].sort((a, b) => (planned.get(a.id)?.start ?? '99').localeCompare(planned.get(b.id)?.start ?? '99'))
     const minutes = await focusMinutesByTask(tasks.map((t) => t.id))
-    return { tasks, areas, krs, minutes, capacity: profile?.daily_capacity_minutes ?? 360 }
+    return { tasks, areas, krs, minutes, planned, locked: dayPlan?.status === 'locked', capacity: profile?.daily_capacity_minutes ?? 360 }
   }, [day])
   const [err, setErr] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
 
   if (error) return <ErrorText msg={error} />
   if (!data) return <Empty>Loading…</Empty>
-  const { tasks, areas, krs, minutes, capacity } = data
+  const { tasks, areas, krs, minutes, capacity, planned: slots, locked } = data
   const areaById = new Map(areas.map((a) => [a.id, a]))
   const open = tasks.filter((t) => t.status !== 'done' && t.status !== 'dropped')
   const done = tasks.filter((t) => t.status === 'done' && t.scheduled_date === day)
-  const planned = open.reduce((s, t) => s + (t.estimate_minutes ?? 0), 0)
+  const planned = open.reduce((s, t) => s + (slots.get(t.id)?.minutes ?? t.estimate_minutes ?? 0), 0)
   const budget = Math.floor(capacity * 0.8)
 
   async function markDone(t: Task) {
@@ -47,7 +54,10 @@ export function Today() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-semibold">Today</h2>
-          <p className="text-sm text-mute">{day} · planned {planned} / {budget} min capacity</p>
+          <p className="text-sm text-mute">
+            {day} · planned {planned} / {budget} min capacity ·{' '}
+            {locked ? <span className="text-accent">🔒 day locked</span> : <span>not locked (lock it in Plan)</span>}
+          </p>
         </div>
         <Button onClick={() => setShowAdd((s) => !s)}>{showAdd ? 'Close' : 'Add task'}</Button>
       </div>
@@ -64,14 +74,18 @@ export function Today() {
           const a = areaById.get(t.area_id)
           const have = minutes[t.id] ?? 0
           const need = requiredMinutes(t)
-          const overdue = (t.scheduled_date ?? day) < day
+          const slot = slots.get(t.id)
+          const repeating = t.kind === 'quota' || t.kind === 'routine'
+          const overdue = !repeating && (t.scheduled_date ?? day) < day
           return (
             <Card key={t.id} className="flex flex-wrap items-center gap-3">
+              <span className="w-12 text-sm tabular-nums text-mute">{slot?.start ?? t.scheduled_start?.slice(0, 5) ?? '—'}</span>
               <span className="h-2 w-2 rounded-full" style={{ background: a?.color }} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{t.title}</div>
                 <div className="flex flex-wrap gap-2 text-xs text-mute">
                   <span>{a?.name}</span>
+                  {slot && <span>{slot.minutes} min planned</span>}
                   <span>{t.kind}</span>
                   {t.intent === 'maintain' && <span>maintain</span>}
                   {t.requires_focus && <span className={have >= need ? 'text-ok' : ''}>focus {have}/{need} min</span>}
@@ -82,9 +96,11 @@ export function Today() {
               {t.requires_focus && (
                 <Button onClick={() => nav(`/focus?task=${t.id}`)}>Focus</Button>
               )}
-              <Button variant="ghost" onClick={() => markDone(t)} disabled={t.requires_focus && have < need}>
-                Done
-              </Button>
+              {!repeating && (
+                <Button variant="ghost" onClick={() => markDone(t)} disabled={t.requires_focus && have < need}>
+                  Done
+                </Button>
+              )}
             </Card>
           )
         })}
