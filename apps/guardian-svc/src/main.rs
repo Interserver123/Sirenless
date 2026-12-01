@@ -26,6 +26,8 @@ pub const SERVICE_NAME: &str = "SirenlessGuardian";
 const POLL_EVERY: Duration = Duration::from_secs(15);
 const ENFORCE_EVERY: Duration = Duration::from_secs(2);
 const URGE_DEDUPE: Duration = Duration::from_secs(60);
+/// Browsers governed by the URL blocklist policy (restarted when blocking begins).
+const BROWSERS: [&str; 2] = ["chrome.exe", "msedge.exe"];
 
 fn data_dir() -> PathBuf {
     let base = std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into());
@@ -123,13 +125,25 @@ impl Enforcer {
         }
     }
 
+    /// Write the URL blocklist, then make browsers actually apply it:
+    /// 1. signal a Group Policy refresh (Chrome/Edge reload policy on that signal, otherwise only every ~15 min);
+    /// 2. when blocking *starts*, restart Chrome/Edge: an already-open YouTube tab never re-checks policy
+    ///    (in-page navigation isn't a new navigation), so it must be reloaded. Tabs come back via "Restore".
     fn sync_browser_policy(&mut self, urls: &BTreeSet<String>) {
         if self.applied_urls.as_ref() == Some(urls) {
             return;
         }
+        let was_blocking = self.applied_urls.as_ref().is_some_and(|u| !u.is_empty());
         match policy::set_url_blocklist(urls) {
             Ok(()) => {
-                log(&format!("browser blocklist set: {} pattern(s)", urls.len()));
+                policy::refresh();
+                log(&format!("browser blocklist set: {} pattern(s), policy refresh signalled", urls.len()));
+                if !was_blocking && !urls.is_empty() {
+                    let killed = self.kill_blocked(&BROWSERS.iter().map(|s| s.to_string()).collect());
+                    if !killed.is_empty() {
+                        log(&format!("restarted browsers so open tabs pick up the blocklist: {killed:?}"));
+                    }
+                }
                 self.applied_urls = Some(urls.clone());
             }
             Err(e) => log(&format!("browser policy failed: {e}")),
@@ -164,6 +178,21 @@ mod policy {
         }
         Ok(())
     }
+
+    #[link(name = "userenv")]
+    extern "system" {
+        fn RefreshPolicyEx(b_machine: i32, dw_options: u32) -> i32;
+    }
+    const RP_FORCE: u32 = 1;
+
+    /// Fire the machine Group Policy "changed" notification that Chrome and Edge listen for,
+    /// so they reload policy now instead of on their ~15-minute timer.
+    pub fn refresh() {
+        // SAFETY: plain Win32 call with value arguments.
+        unsafe {
+            RefreshPolicyEx(1, RP_FORCE);
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -171,6 +200,7 @@ mod policy {
     pub fn set_url_blocklist(_: &std::collections::BTreeSet<String>) -> anyhow::Result<()> {
         Ok(())
     }
+    pub fn refresh() {}
 }
 
 fn unix_of(rfc3339: &str) -> Option<i64> {

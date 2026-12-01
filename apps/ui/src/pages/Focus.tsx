@@ -71,7 +71,8 @@ function StartSession({ tasks, onStart }: { tasks: Task[]; onStart: () => void }
           </Field>
           <p className="text-xs text-mist">
             Once started, the session is locked. Leaving early takes a 3-minute wait plus a written reason, and it counts as a broken session.
-            OS-level blocking on phone and laptop arrives in Phases 3–4.
+            With Guardian armed, blocked apps close and Chrome/Edge restart within ~15 s so blocked sites stop loading,
+            including tabs already open (use Restore to get your tabs back).
           </p>
           <Button variant="lantern" className="w-full py-2.5">Cast off: start focus</Button>
           <ErrorText msg={err} />
