@@ -1,51 +1,78 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { QuickAdd } from '../components/QuickAdd'
+import { TodayView, type TodayData, type TodayItem } from '../components/TodayView'
 import { Button, Card, Empty, ErrorText, Field, Input, Select } from '../components/ui'
 import { focusMinutesByTask, loadAreas, loadDayTasks, loadKrs, requiredMinutes, uid } from '../lib/data'
 import { today } from '../lib/dates'
+import { weekdayOf } from '../lib/planInput'
 import { supabase } from '../lib/supabase'
-import type { Area, KeyResult, Task, TaskKind } from '../lib/types'
+import { toMin } from '../lib/timeline'
+import type { Area, KeyResult, TaskKind } from '../lib/types'
 import { friendly, maybe, must, useLoad } from '../lib/useLoad'
 
 export function Today() {
   const day = today()
   const nav = useNavigate()
   const { data, error, reload } = useLoad(async () => {
-    const [dayTasks, areas, krs, profile, dayPlan] = await Promise.all([
+    const startOfDay = new Date(day + 'T00:00').toISOString()
+    const [dayTasks, areas, krs, profile, dayPlan, fixed, sessionsToday, doneToday] = await Promise.all([
       loadDayTasks(day),
       loadAreas(),
       loadKrs(),
-      supabase.from('profiles').select('daily_capacity_minutes').maybeSingle().then(maybe),
+      supabase.from('profiles').select('daily_capacity_minutes, day_start, day_end').maybeSingle().then(maybe),
       supabase.from('day_plans').select('*').eq('plan_date', day).maybeSingle().then(maybe),
+      supabase.from('fixed_blocks').select('title, start_time, end_time').eq('active', true).eq('weekday', weekdayOf(day)).then(must),
+      supabase.from('focus_sessions').select('actual_minutes').eq('status', 'completed').gte('started_at', startOfDay).then(must),
+      supabase.from('tasks').select('id, title, area_id').eq('status', 'done').gte('completed_at', startOfDay).then(must),
     ])
     // routine + quota sessions live in the day plan, not in tasks.scheduled_date
-    const items = (dayPlan?.items as { task_id: string; start: string; minutes: number }[] | undefined) ?? []
-    const planned = new Map(items.map((i) => [i.task_id, i]))
-    const missing = items.map((i) => i.task_id).filter((id) => !dayTasks.some((t) => t.id === id))
+    const planItems = (dayPlan?.items as { task_id: string; start: string; minutes: number }[] | undefined) ?? []
+    const slot = new Map(planItems.map((i) => [i.task_id, i]))
+    const missing = planItems.map((i) => i.task_id).filter((id) => !dayTasks.some((t) => t.id === id))
     const extra = missing.length ? must(await supabase.from('tasks').select('*').in('id', missing).in('status', ['todo', 'scheduled', 'in_progress'])) : []
-    const tasks = [...dayTasks, ...extra].sort((a, b) => (planned.get(a.id)?.start ?? '99').localeCompare(planned.get(b.id)?.start ?? '99'))
-    const minutes = await focusMinutesByTask(tasks.map((t) => t.id))
-    return { tasks, areas, krs, minutes, planned, locked: dayPlan?.status === 'locked', capacity: profile?.daily_capacity_minutes ?? 360 }
+    const open = [...dayTasks, ...extra].filter((t) => t.status !== 'done' && t.status !== 'dropped')
+    const minutes = await focusMinutesByTask(open.map((t) => t.id))
+    const areaById = new Map(areas.map((a) => [a.id, a]))
+    const now = new Date()
+
+    const items: TodayItem[] = open.map((t) => {
+      const s = slot.get(t.id)
+      const a = areaById.get(t.area_id)
+      const repeating = t.kind === 'quota' || t.kind === 'routine'
+      const start = s?.start ?? t.scheduled_start
+      return {
+        id: t.id, title: t.title, areaName: a?.name ?? '', areaColor: a?.color ?? 'var(--color-mist)',
+        start: start ? toMin(start.slice(0, 5)) : null, minutes: s?.minutes ?? t.estimate_minutes ?? 60,
+        requiresFocus: t.requires_focus, have: minutes[t.id] ?? 0, need: requiredMinutes(t), repeating,
+        overdueSince: !repeating && t.scheduled_date && t.scheduled_date < day ? t.scheduled_date : null,
+        rescheduled: t.reschedule_count,
+      }
+    })
+    const view: TodayData = {
+      day,
+      nowMin: now.getHours() * 60 + now.getMinutes(),
+      dayStart: toMin((profile?.day_start ?? '07:00').slice(0, 5)),
+      dayEnd: toMin((profile?.day_end ?? '23:00').slice(0, 5)),
+      budget: Math.floor((profile?.daily_capacity_minutes ?? 360) * 0.8),
+      locked: dayPlan?.status === 'locked',
+      focusedToday: sessionsToday.reduce((s, x) => s + x.actual_minutes, 0),
+      items,
+      done: doneToday.map((t) => ({ id: t.id, title: t.title, areaColor: areaById.get(t.area_id)?.color ?? 'var(--color-mist)' })),
+      fixed: fixed.map((f) => ({ title: f.title, start: toMin(f.start_time.slice(0, 5)), end: toMin(f.end_time.slice(0, 5)) })),
+    }
+    return { view, areas, krs }
   }, [day])
   const [err, setErr] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
 
   if (error) return <ErrorText msg={error} />
   if (!data) return <Empty>Loading…</Empty>
-  const { tasks, areas, krs, minutes, capacity, planned: slots, locked } = data
-  const areaById = new Map(areas.map((a) => [a.id, a]))
-  const open = tasks.filter((t) => t.status !== 'done' && t.status !== 'dropped')
-  const done = tasks.filter((t) => t.status === 'done' && t.scheduled_date === day)
-  const planned = open.reduce((s, t) => s + (slots.get(t.id)?.minutes ?? t.estimate_minutes ?? 0), 0)
-  const budget = Math.floor(capacity * 0.8)
-  // the next stroke: the first open focus task is the only lit action
-  const nextId = open.find((t) => t.requires_focus)?.id
 
-  async function markDone(t: Task) {
+  async function markDone(id: string) {
     setErr(null)
     try {
-      must(await supabase.from('tasks').update({ status: 'done' }).eq('id', t.id))
+      must(await supabase.from('tasks').update({ status: 'done' }).eq('id', id))
       void reload()
     } catch (x) {
       setErr(friendly((x as Error).message))
@@ -53,70 +80,21 @@ export function Today() {
   }
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-serif text-4xl leading-none tracking-tight">Today</h2>
-          <p className="text-sm text-mist">
-            {day} · planned {planned} / {budget} min capacity ·{' '}
-            {locked ? <span className="text-tide">🔒 day locked</span> : <span>not locked (lock it in Plan)</span>}
-          </p>
+    <TodayView
+      d={data.view}
+      onFocus={(id) => nav(`/focus?task=${id}`)}
+      onDone={(id) => void markDone(id)}
+      header={
+        <div className="space-y-2">
+          <div className="flex items-start gap-2">
+            <div className="flex-1"><QuickAdd areas={data.areas} day={day} onAdded={() => void reload()} /></div>
+            <Button variant="ghost" className="mt-0.5 shrink-0" onClick={() => setShowAdd((s) => !s)}>{showAdd ? 'Close' : 'More options'}</Button>
+          </div>
+          {showAdd && <AddTask areas={data.areas} krs={data.krs} day={day} onDone={() => { setShowAdd(false); void reload() }} />}
+          <ErrorText msg={err} />
         </div>
-        <Button onClick={() => setShowAdd((s) => !s)}>{showAdd ? 'Close' : 'Add task'}</Button>
-      </div>
-
-      {planned > budget && (
-        <ErrorText msg={`Overplanned by ${planned - budget} min. Cut or move tasks. Planning more than you can do is a failure mode too.`} />
-      )}
-      <QuickAdd areas={areas} day={day} onAdded={() => void reload()} />
-      {showAdd && <AddTask areas={areas} krs={krs} day={day} onDone={() => { setShowAdd(false); void reload() }} />}
-      <ErrorText msg={err} />
-
-      <div className="space-y-2">
-        {open.length === 0 && <Empty>Nothing open. Add tasks or plan tomorrow in Review.</Empty>}
-        {open.map((t) => {
-          const a = areaById.get(t.area_id)
-          const have = minutes[t.id] ?? 0
-          const need = requiredMinutes(t)
-          const slot = slots.get(t.id)
-          const repeating = t.kind === 'quota' || t.kind === 'routine'
-          const overdue = !repeating && (t.scheduled_date ?? day) < day
-          return (
-            <Card key={t.id} className="flex flex-wrap items-center gap-3">
-              <span className="w-12 text-sm tabular-nums text-mist">{slot?.start ?? t.scheduled_start?.slice(0, 5) ?? '—'}</span>
-              <span className="h-2 w-2 rounded-full" style={{ background: a?.color }} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{t.title}</div>
-                <div className="flex flex-wrap gap-2 text-xs text-mist">
-                  <span>{a?.name}</span>
-                  {slot && <span>{slot.minutes} min planned</span>}
-                  <span>{t.kind}</span>
-                  {t.intent === 'maintain' && <span>maintain</span>}
-                  {t.requires_focus && <span className={have >= need ? 'text-kelp' : ''}>focus {have}/{need} min</span>}
-                  {overdue && <span className="text-coral">overdue since {t.scheduled_date}</span>}
-                  {t.reschedule_count > 3 && <span className="text-coral">rescheduled {t.reschedule_count}×: break it down or drop it</span>}
-                </div>
-              </div>
-              {t.requires_focus && (
-                <Button variant={t.id === nextId ? 'lantern' : 'primary'} onClick={() => nav(`/focus?task=${t.id}`)}>Focus</Button>
-              )}
-              {!repeating && (
-                <Button variant="ghost" onClick={() => markDone(t)} disabled={t.requires_focus && have < need}>
-                  Done
-                </Button>
-              )}
-            </Card>
-          )
-        })}
-      </div>
-
-      {done.length > 0 && (
-        <div className="space-y-1">
-          <h3 className="text-sm text-mist">Completed today</h3>
-          {done.map((t) => <div key={t.id} className="text-sm text-mist line-through">{t.title}</div>)}
-        </div>
-      )}
-    </section>
+      }
+    />
   )
 }
 
