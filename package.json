@@ -1,0 +1,17 @@
+{
+  "name": "sirenless",
+  "private": true,
+  "description": "Sirenless — bound to the mast, deaf to the sirens. Deep-work + self-improvement OS (Windows + Android).",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "pnpm --filter @sirenless/ui dev",
+    "desktop": "pnpm --filter @sirenless/desktop tauri dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "^7.0.2"
+  }
+}

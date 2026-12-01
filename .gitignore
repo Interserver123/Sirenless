@@ -1,0 +1,26 @@
+node_modules/
+dist/
+build/
+.turbo/
+coverage/
+*.log
+.DS_Store
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# supabase cli
+supabase/.temp/
+supabase/.branches/
+
+# rust / tauri
+target/
+apps/desktop/src-tauri/gen/
+
+# android (Phase 3)
+apps/android/android/app/build/
+apps/android/android/.gradle/
+*.keystore
+*.jks

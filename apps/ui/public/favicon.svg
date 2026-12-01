@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Sirenless mark: a mast and sail over calm water -->
+  <rect width="512" height="512" rx="112" fill="#0b1220"/>
+  <path d="M256 92v272" stroke="#e6ebf5" stroke-width="28" stroke-linecap="round"/>
+  <path d="M274 120c70 40 108 110 108 200H274z" fill="#3b82f6"/>
+  <path d="M238 160c-48 34-74 90-74 160h74z" fill="#1e3a8a"/>
+  <path d="M104 400c50-26 102-26 152 0s102 26 152 0" fill="none" stroke="#3b82f6" stroke-width="22" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,132 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const db = new PGlite();
+// Apply every migration in order, except pg_cron ones (extension unavailable in PGlite)
+const dir = new URL('../migrations/', import.meta.url);
+const migration = process.argv[2]
+  ? readFileSync(process.argv[2], 'utf8')
+  : readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+      .map((f) => readFileSync(new URL(f, dir), 'utf8'))
+      .filter((sql) => !/create extension if not exists pg_cron/i.test(sql))
+      .join('\n');
+let pass = 0, fail = 0;
+const ok = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'} ${name}`); };
+const expectErr = async (name, sql, re) => {
+  try { await db.exec(sql); ok(name + ' (expected error, none)', false); }
+  catch (e) { ok(name, re.test(e.message)); if (!re.test(e.message)) console.log('   got:', e.message); }
+};
+const one = async (sql) => (await db.query(sql)).rows[0];
+
+// Supabase stubs
+await db.exec(`
+  create role authenticated; create role anon;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql as $$ select '11111111-1111-1111-1111-111111111111'::uuid $$;
+  create function auth.role() returns text language sql as $$ select 'authenticated' $$;
+  insert into auth.users values ('11111111-1111-1111-1111-111111111111');
+`);
+await db.exec(migration);
+ok('migration applied', true);
+
+const U = `'11111111-1111-1111-1111-111111111111'`;
+await db.exec(`
+  insert into profiles (id) values (${U});
+  insert into life_areas (id, user_id, name, weight) values
+    ('aaaaaaaa-0000-0000-0000-000000000001', ${U}, 'Academic', 0.5),
+    ('aaaaaaaa-0000-0000-0000-000000000002', ${U}, 'Professional', 0.5);
+  insert into goals (id, user_id, area_id, level, title, start_date, end_date) values
+    ('bbbbbbbb-0000-0000-0000-000000000001', ${U}, 'aaaaaaaa-0000-0000-0000-000000000001', 'month', 'Physics ch 1-10',
+     current_date - 15, current_date + 15),
+    ('bbbbbbbb-0000-0000-0000-000000000002', ${U}, 'aaaaaaaa-0000-0000-0000-000000000002', 'half', 'New clients',
+     current_date - 30, current_date + 150);
+  insert into key_results (id, user_id, goal_id, title, start_value, target_value) values
+    ('cccccccc-0000-0000-0000-000000000001', ${U}, 'bbbbbbbb-0000-0000-0000-000000000001', 'Chapters', 0, 10);
+  insert into key_results (id, user_id, goal_id, title, start_value, target_value, auto_source) values
+    ('cccccccc-0000-0000-0000-000000000002', ${U}, 'bbbbbbbb-0000-0000-0000-000000000002', 'Clients won', 0, 3, 'clients_won');
+`);
+
+// KR derived value
+await db.exec(`insert into progress_events (user_id, kr_id, delta, source) values (${U}, 'cccccccc-0000-0000-0000-000000000001', 3, 'manual')`);
+ok('KR current_value recalculated', Number((await one(`select current_value from key_results where id='cccccccc-0000-0000-0000-000000000001'`)).current_value) === 3);
+await expectErr('direct current_value write blocked',
+  `update key_results set current_value = 9 where id='cccccccc-0000-0000-0000-000000000001'`, /derived/);
+
+// Auto KR from client
+await db.exec(`insert into clients (user_id, name, status, won_at) values (${U}, 'ABC Dental', 'active', current_date)`);
+ok('client won → KR +1', Number((await one(`select current_value from key_results where id='cccccccc-0000-0000-0000-000000000002'`)).current_value) === 1);
+
+// Proof of work
+await db.exec(`insert into tasks (id, user_id, area_id, goal_id, kr_id, title, estimate_minutes, scheduled_date)
+  values ('dddddddd-0000-0000-0000-000000000001', ${U}, 'aaaaaaaa-0000-0000-0000-000000000001',
+          'bbbbbbbb-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000001', 'Physics ch4', 60, current_date)`);
+await expectErr('task done without session rejected',
+  `update tasks set status='done' where id='dddddddd-0000-0000-0000-000000000001'`, /requires 48 focus minutes/);
+
+// Session: insert forces now/active; backdate blocked on update
+await db.exec(`insert into focus_sessions (id, user_id, task_id, planned_minutes, started_at, status, actual_minutes)
+  values ('eeeeeeee-0000-0000-0000-000000000001', ${U}, 'dddddddd-0000-0000-0000-000000000001', 60, now() - interval '5 hours', 'completed', 999)`);
+const s0 = await one(`select status, actual_minutes, started_at > now() - interval '1 minute' as fresh from focus_sessions where id='eeeeeeee-0000-0000-0000-000000000001'`);
+ok('session insert can\'t backdate / pre-complete', s0.status === 'active' && s0.actual_minutes === 0 && s0.fresh);
+await db.exec(`update focus_sessions set started_at = now() - interval '5 hours' where id='eeeeeeee-0000-0000-0000-000000000001'`);
+ok('session update can\'t backdate', (await one(`select started_at > now() - interval '1 minute' as f from focus_sessions where id='eeeeeeee-0000-0000-0000-000000000001'`)).f);
+
+// Block rules frozen during session
+await expectErr('block rule insert frozen in session',
+  `insert into block_rules (user_id, kind, value) values (${U}, 'app', 'com.facebook.katana')`, /frozen/);
+
+// Emergency exit needs 3 min wait
+await db.exec(`update focus_sessions set exit_requested_at = now() where id='eeeeeeee-0000-0000-0000-000000000001'`);
+await expectErr('instant emergency exit rejected',
+  `update focus_sessions set status='broken', exit_reason='urge to scroll reels' where id='eeeeeeee-0000-0000-0000-000000000001'`, /3-minute/);
+
+// Simulate 60 real minutes (test-only: bypass trigger as superuser)
+await db.exec(`alter table focus_sessions disable trigger trg_session_complete;
+  update focus_sessions set started_at = now() - interval '61 minutes', exit_requested_at = null where id='eeeeeeee-0000-0000-0000-000000000001';
+  alter table focus_sessions enable trigger trg_session_complete;
+  update focus_sessions set status='completed', units_done=1 where id='eeeeeeee-0000-0000-0000-000000000001';`);
+const s1 = await one(`select actual_minutes from focus_sessions where id='eeeeeeee-0000-0000-0000-000000000001'`);
+ok('completed session minutes from server clock', s1.actual_minutes === 61);
+ok('session units → KR progress', Number((await one(`select current_value from key_results where id='cccccccc-0000-0000-0000-000000000001'`)).current_value) === 4);
+await db.exec(`update tasks set status='done' where id='dddddddd-0000-0000-0000-000000000001'`);
+ok('task done after enough focus', (await one(`select status from tasks where id='dddddddd-0000-0000-0000-000000000001'`)).status === 'done');
+await expectErr('ended session status final',
+  `update focus_sessions set status='active' where id='eeeeeeee-0000-0000-0000-000000000001'`, /final/);
+
+// Block rules pre-commitment
+await db.exec(`insert into block_rules (id, user_id, kind, value) values ('ffffffff-0000-0000-0000-000000000001', ${U}, 'app', 'com.facebook.katana')`);
+await expectErr('block rule delete rejected', `delete from block_rules where id='ffffffff-0000-0000-0000-000000000001'`, /cannot be deleted/);
+await expectErr('block rule immediate retire rejected',
+  `update block_rules set active_until = now() where id='ffffffff-0000-0000-0000-000000000001'`, /24h/);
+await expectErr('block rule value edit rejected',
+  `update block_rules set value='x' where id='ffffffff-0000-0000-0000-000000000001'`, /immutable/);
+await db.exec(`update block_rules set active_until = now() + interval '25 hours' where id='ffffffff-0000-0000-0000-000000000001'`);
+ok('block rule retire after 24h allowed', true);
+
+// Tamper detection
+await db.exec(`insert into devices (id, user_id, platform, name) values ('99999999-0000-0000-0000-000000000001', ${U}, 'android', 'phone');
+  insert into focus_sessions (id, user_id, planned_minutes) values ('eeeeeeee-0000-0000-0000-000000000002', ${U}, 40);
+  insert into session_devices (session_id, device_id, user_id, last_heartbeat_at)
+    values ('eeeeeeee-0000-0000-0000-000000000002', '99999999-0000-0000-0000-000000000001', ${U}, now() - interval '4 minutes');`);
+const n = await one(`select fn_detect_tamper() as n`);
+ok('heartbeat loss → tampered', n.n === 1 && (await one(`select status from focus_sessions where id='eeeeeeee-0000-0000-0000-000000000002'`)).status === 'tampered');
+
+// Scoring
+ok('expected fraction linear', Number((await one(`select fn_expected_fraction(current_date-15, current_date+15, 'linear', current_date) as e`)).e) === 0.5);
+ok('pace null in grace period', (await one(`select fn_pace(0.5, 0.05) as p`)).p === null);
+await db.exec(`select fn_compute_snapshot(${U}, current_date)`);
+const snaps = (await db.query(`select area_id, round(pace,2) pace, round(execution,2) exec, penalty, score from score_snapshots order by area_id nulls last`)).rows;
+console.log(snaps);
+const academic = snaps.find(r => r.area_id === 'aaaaaaaa-0000-0000-0000-000000000001');
+// progress 0.4 / expected 0.5 = 0.8 pace; exec 1.0 → (0.55*0.8/1.2 + 0.25*1)/(0.8)=0.7708 → 77.1
+ok('academic pace 0.80', Number(academic.pace) === 0.8);
+ok('academic score 77.1', Number(academic.score) === 77.1);
+const overall = snaps.find(r => r.area_id === null);
+ok('overall has tamper penalty 5', Number(overall.penalty) === 5);
+
+// audit
+ok('audit log populated', Number((await one(`select count(*) c from audit_log`)).c) > 0);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

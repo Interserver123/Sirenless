@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sirenless-ui",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@sirenless/ui", "dev"],
+      "port": 1420
+    }
+  ]
+}
