@@ -209,6 +209,9 @@ importers:
       '@sirenless/db-types':
         specifier: workspace:*
         version: link:../../packages/db-types
+      '@sirenless/parser':
+        specifier: workspace:*
+        version: link:../../packages/parser
       '@sirenless/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler

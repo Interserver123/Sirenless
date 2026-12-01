@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button, Card, Empty, ErrorText, Field, Input, Select } from '../components/ui'
 import { loadDayTasks, uid } from '../lib/data'
 import { addDays, today } from '../lib/dates'
+import { ai } from '../lib/ai'
 import { supabase } from '../lib/supabase'
 import { REASONS, type ReasonCategory, type Task, type TaskUpdate } from '../lib/types'
 import { friendly, maybe, must, useLoad } from '../lib/useLoad'
@@ -107,6 +108,22 @@ function ReviewForm({ day, initial, onSaved }: {
   const [reasons, setReasons] = useState<ReasonCategory[]>(initial?.reasons ?? [])
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [saved, setSaved] = useState(initial != null)
+  const [aiText, setAiText] = useState<string | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
+
+  async function runAi(task: 'daily_summary' | 'weekly_review') {
+    setAiBusy(true)
+    setErr(null)
+    try {
+      const r = await ai<{ text: string }>(task, { day })
+      setAiText(r.text)
+    } catch (x) {
+      setErr((x as Error).message)
+    } finally {
+      setAiBusy(false)
+    }
+  }
 
   function toggle(r: ReasonCategory) {
     setReasons((xs) => (xs.includes(r) ? xs.filter((x) => x !== r) : [...xs, r]))
@@ -123,6 +140,7 @@ function ReviewForm({ day, initial, onSaved }: {
       )
       must(await supabase.rpc('compute_my_score', { p_date: day }))
       setMsg('Saved. Score updated.')
+      setSaved(true)
       onSaved()
     } catch (x) {
       setErr(friendly((x as Error).message))
@@ -146,7 +164,12 @@ function ReviewForm({ day, initial, onSaved }: {
           </div>
         </div>
         <Field label="One lesson for tomorrow"><Input value={f.lesson} onChange={(e) => setF({ ...f, lesson: e.target.value })} /></Field>
-        <Button variant="lantern">Save review</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="lantern">Save review</Button>
+          {saved && <Button type="button" variant="ghost" disabled={aiBusy} onClick={() => void runAi('daily_summary')}>{aiBusy ? '…' : 'AI 2-line verdict'}</Button>}
+          <Button type="button" variant="ghost" disabled={aiBusy} onClick={() => void runAi('weekly_review')}>Weekly review (AI)</Button>
+        </div>
+        {aiText && <div className="whitespace-pre-wrap border-l-2 border-tide pl-3 text-sm leading-relaxed">{aiText}</div>}
         {msg && <p className="text-sm text-kelp">{msg}</p>}
         <ErrorText msg={err} />
       </form>

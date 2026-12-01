@@ -1,6 +1,7 @@
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router'
 import { supabase } from './lib/supabase'
 import { useSession } from './lib/useSession'
+import { Coach } from './pages/Coach'
 import { Dashboard } from './pages/Dashboard'
 import { Focus } from './pages/Focus'
 import { Goals } from './pages/Goals'
@@ -20,6 +21,7 @@ const NAV = [
   { to: '/guardian', label: 'Guardian' },
   { to: '/habits', label: 'Habits' },
   { to: '/review', label: 'Review' },
+  { to: '/coach', label: 'Coach' },
 ]
 
 export default function App() {
@@ -69,6 +71,7 @@ export default function App() {
             <Route path="/guardian" element={<Guardian />} />
             <Route path="/habits" element={<Placeholder title="Habits" phase="Phase 6" />} />
             <Route path="/review" element={<Review />} />
+            <Route path="/coach" element={<Coach />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>

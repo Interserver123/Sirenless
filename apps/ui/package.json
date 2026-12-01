@@ -16,6 +16,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@sirenless/db-types": "workspace:*",
+    "@sirenless/parser": "workspace:*",
     "@sirenless/scheduler": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2.13.0",

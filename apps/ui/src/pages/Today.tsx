@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { QuickAdd } from '../components/QuickAdd'
 import { Button, Card, Empty, ErrorText, Field, Input, Select } from '../components/ui'
 import { focusMinutesByTask, loadAreas, loadDayTasks, loadKrs, requiredMinutes, uid } from '../lib/data'
 import { today } from '../lib/dates'
@@ -67,6 +68,7 @@ export function Today() {
       {planned > budget && (
         <ErrorText msg={`Overplanned by ${planned - budget} min. Cut or move tasks. Planning more than you can do is a failure mode too.`} />
       )}
+      <QuickAdd areas={areas} day={day} onAdded={() => void reload()} />
       {showAdd && <AddTask areas={areas} krs={krs} day={day} onDone={() => { setShowAdd(false); void reload() }} />}
       <ErrorText msg={err} />
 

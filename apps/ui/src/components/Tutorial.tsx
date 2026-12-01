@@ -3,17 +3,19 @@ import { uid } from '../lib/data'
 import { supabase } from '../lib/supabase'
 import { friendly, must } from '../lib/useLoad'
 import { parseVideoId } from '../lib/youtube'
+import { ai } from '../lib/ai'
 import { Button, Card, ErrorText, Field, Input } from './ui'
 
 /**
  * Tutorial request during a session. The browser stays blocked; the approved video plays here,
- * with no feed, no recommendations and no autoplay. (Phase 5 adds an AI relevance check.)
+ * with no feed, no recommendations and no autoplay. Approval is decided on the server: a free title/keyword check first, AI only when that is ambiguous.
  */
 export function TutorialRequest({ sessionId, taskId }: { sessionId: string; taskId: string | null }) {
   const [open, setOpen] = useState(false)
   const [url, setUrl] = useState('')
   const [reason, setReason] = useState('')
   const [video, setVideo] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   async function request(e: FormEvent) {
@@ -22,16 +24,21 @@ export function TutorialRequest({ sessionId, taskId }: { sessionId: string; task
     const parsed = parseVideoId(url)
     if ('error' in parsed) return setErr(parsed.error)
     if (reason.trim().length < 20) return setErr('Explain in at least 20 characters how this video moves the current task forward.')
+    setChecking(true)
     try {
-      must(
+      // the request is stored as pending; only the server can approve it
+      const row = must(
         await supabase.from('media_requests').insert({
-          user_id: await uid(), session_id: sessionId, task_id: taskId, url: url.trim(), video_id: parsed.id,
-          reason: reason.trim(), status: 'approved', decided_by: 'system',
-        }),
+          user_id: await uid(), session_id: sessionId, task_id: taskId, url: url.trim(), video_id: parsed.id, reason: reason.trim(),
+        }).select('id').single(),
       )
-      setVideo(parsed.id)
+      const verdict = await ai<{ status: string; title: string; reason: string }>('media_check', { media_request_id: row.id })
+      if (verdict.status === 'approved') setVideo(parsed.id)
+      else setErr(`Not approved: ${verdict.reason}${verdict.title ? ` (“${verdict.title}”)` : ''}`)
     } catch (x) {
       setErr(friendly((x as Error).message))
+    } finally {
+      setChecking(false)
     }
   }
 
@@ -39,7 +46,7 @@ export function TutorialRequest({ sessionId, taskId }: { sessionId: string; task
     return (
       <Card className="space-y-3 text-left">
         <div className="flex items-center justify-between text-xs text-mist">
-          <span>Approved tutorial · logged to this session</span>
+          <span>Approved by Guardian · logged to this session</span>
           <button className="hover:text-foam" onClick={() => { setVideo(null); setUrl(''); setReason('') }}>Close video</button>
         </div>
         <div className="aspect-video overflow-hidden rounded-[var(--radius-control)] bg-ink">
@@ -68,7 +75,7 @@ export function TutorialRequest({ sessionId, taskId }: { sessionId: string; task
           <Input required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Explains Newton's 2nd law derivation I'm stuck on in ch 4" />
         </Field>
         <div className="flex gap-2">
-          <Button>Request</Button>
+          <Button disabled={checking}>{checking ? 'Checking…' : 'Request'}</Button>
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
         </div>
         <ErrorText msg={err} />
