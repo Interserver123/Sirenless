@@ -4,6 +4,7 @@ import { Button, Card, Empty, ErrorText, Field, Input, Select, Title } from '../
 import { loadAreas, uid } from '../lib/data'
 import { today } from '../lib/dates'
 import { cleanStreak, consecutiveMisses, identityVotes, strip, weekAdherence, type Log, type LogStatus } from '../lib/habits'
+import { writeOrQueue } from '../lib/offline'
 import { supabase } from '../lib/supabase'
 import type { Area } from '../lib/types'
 import { friendly, must, useLoad } from '../lib/useLoad'
@@ -58,7 +59,8 @@ export function Habits() {
 }
 
 async function logToday(habitId: string, day: string, status: LogStatus) {
-  must(await supabase.from('habit_logs').upsert({ user_id: await uid(), habit_id: habitId, log_date: day, status }, { onConflict: 'habit_id,log_date' }))
+  // works offline: queued and replayed when the connection returns
+  await writeOrQueue({ kind: 'upsert', table: 'habit_logs', row: { user_id: await uid(), habit_id: habitId, log_date: day, status }, onConflict: 'habit_id,log_date' })
 }
 
 function Strip({ logs, day }: { logs: Log[]; day: string }) {

@@ -4,6 +4,7 @@ import { TutorialRequest } from '../components/Tutorial'
 import { Button, Card, Empty, ErrorText, Field, Input, Select } from '../components/ui'
 import { loadDayTasks, uid } from '../lib/data'
 import { mmss, today } from '../lib/dates'
+import { writeOrQueue } from '../lib/offline'
 import { supabase } from '../lib/supabase'
 import type { FocusSession, Task } from '../lib/types'
 import { friendly, must, useLoad } from '../lib/useLoad'
@@ -191,7 +192,7 @@ function ParkingLot({ sessionId }: { sessionId: string }) {
   async function add(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
-    await supabase.from('distraction_notes').insert({ user_id: await uid(), session_id: sessionId, body: text.trim() })
+    await writeOrQueue({ kind: 'insert', table: 'distraction_notes', row: { user_id: await uid(), session_id: sessionId, body: text.trim() } })
     setText('')
     void reload()
   }

@@ -185,6 +185,12 @@ await expectErr('client cannot flip approval later',
 await db.exec(`insert into ai_logs (user_id, task_key, model, cost_usd, ok) values (${U}, 'coach_chat', 'x', 0.0123, true)`);
 ok('my_ai_spend sums the caller', Number((await one(`select my_ai_spend() s`)).s) === 0.0123);
 
+// hardening (0011)
+ok('every own_rows policy uses (select auth.uid())', Number((await one(`select count(*) c from pg_policies where schemaname='public' and policyname='own_rows' and qual not like '%SELECT auth.uid()%'`)).c) === 0);
+ok('single-column FKs are indexed', Number((await one(`select count(*) c from pg_constraint c where c.contype='f' and c.connamespace='public'::regnamespace and array_length(c.conkey,1)=1 and not exists (select 1 from pg_index i where i.indrelid=c.conrelid and i.indkey[0]=c.conkey[1])`)).c) === 0);
+await db.exec(`insert into client_errors (message, route) values ('boom', '/today')`);
+ok('client error logged for caller', (await one(`select user_id::text u from client_errors limit 1`)).u === '11111111-1111-1111-1111-111111111111');
+
 // audit
 ok('audit log populated', Number((await one(`select count(*) c from audit_log`)).c) > 0);
 

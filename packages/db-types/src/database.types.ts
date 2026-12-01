@@ -163,6 +163,40 @@ export type Database = {
         }
         Relationships: []
       }
+      client_errors: {
+        Row: {
+          app_version: string
+          at: string
+          id: number
+          message: string
+          platform: string
+          route: string
+          stack: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_version?: string
+          at?: string
+          id?: never
+          message: string
+          platform?: string
+          route?: string
+          stack?: string
+          user_id?: string
+        }
+        Update: {
+          app_version?: string
+          at?: string
+          id?: never
+          message?: string
+          platform?: string
+          route?: string
+          stack?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           country: string
@@ -1095,6 +1129,7 @@ export type Database = {
           consistency: number | null
           execution: number | null
           grow_share: number | null
+          id: number
           pace: number | null
           penalty: number
           score: number | null
@@ -1108,6 +1143,7 @@ export type Database = {
           consistency?: number | null
           execution?: number | null
           grow_share?: number | null
+          id?: never
           pace?: number | null
           penalty?: number
           score?: number | null
@@ -1120,6 +1156,7 @@ export type Database = {
           consistency?: number | null
           execution?: number | null
           grow_share?: number | null
+          id?: never
           pace?: number | null
           penalty?: number
           score?: number | null
@@ -1543,6 +1580,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      my_ai_spend: { Args: { p_since?: string }; Returns: number }
       register_device: {
         Args: {
           p_name: string

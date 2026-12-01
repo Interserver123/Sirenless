@@ -2,9 +2,9 @@ import { parseQuickAdd, QUICK_ADD_CONFIDENCE_THRESHOLD, type QuickAddResult } fr
 import { useMemo, useState, type FormEvent } from 'react'
 import { ai } from '../lib/ai'
 import { uid } from '../lib/data'
-import { supabase } from '../lib/supabase'
+import { writeOrQueue } from '../lib/offline'
 import type { Area } from '../lib/types'
-import { friendly, must } from '../lib/useLoad'
+import { friendly } from '../lib/useLoad'
 import { Button, ErrorText, Input, Select } from './ui'
 
 /**
@@ -42,11 +42,12 @@ export function QuickAdd({ areas, day, onAdded }: { areas: Area[]; day: string; 
     if (!r.title || r.confidence < QUICK_ADD_CONFIDENCE_THRESHOLD) return
     setErr(null)
     try {
-      must(await supabase.from('tasks').insert({
+      const res = await writeOrQueue({ kind: 'insert', table: 'tasks', row: {
         user_id: await uid(), area_id: area, title: r.title, kind: 'one_off', requires_focus: true,
         scheduled_date: r.date ?? day, scheduled_start: r.start ?? null, estimate_minutes: r.estimateMinutes ?? 60,
         pinned: r.start != null, // an explicit time is a manual placement
-      }))
+      } })
+      if (res === 'queued') setErr('Saved offline. It will sync when you are back online.')
       setText('')
       setAiResult(null)
       onAdded()

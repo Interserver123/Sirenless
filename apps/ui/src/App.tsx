@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router'
+import { onQueueChange, pendingCount } from './lib/offline'
+import { syncReminders } from './lib/settings'
 import { supabase } from './lib/supabase'
 import { useSession } from './lib/useSession'
 import { Coach } from './pages/Coach'
@@ -11,6 +14,7 @@ import { Life } from './pages/Life'
 import { Login } from './pages/Login'
 import { Plan } from './pages/Plan'
 import { Review } from './pages/Review'
+import { Settings } from './pages/Settings'
 import { Today } from './pages/Today'
 
 const NAV = [
@@ -24,10 +28,49 @@ const NAV = [
   { to: '/habits', label: 'Habits' },
   { to: '/review', label: 'Review' },
   { to: '/coach', label: 'Coach' },
+  { to: '/settings', label: 'Settings' },
 ]
+
+/** Online/offline + queued changes, shown only when it matters. */
+function SyncStatus() {
+  const [pending, setPending] = useState(pendingCount())
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
+  useEffect(() => onQueueChange(setPending), [])
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
+  if (online && pending === 0) return null
+  return (
+    <div className="px-3 py-2 text-xs text-mist">
+      <span className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full ${online ? 'bg-tide' : 'bg-coral'}`} />
+      {online ? `syncing ${pending} change${pending === 1 ? '' : 's'}…` : `offline${pending ? ` · ${pending} saved locally` : ''}`}
+    </div>
+  )
+}
 
 export default function App() {
   const session = useSession()
+
+  // schedule today's reminders on this device; refresh every 30 min and when the window regains focus
+  useEffect(() => {
+    if (!session) return
+    void syncReminders()
+    const t = setInterval(() => void syncReminders(), 30 * 60_000)
+    const onFocus = () => void syncReminders()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [session])
+
   if (session === undefined) return <div className="p-6 text-mist">Loading…</div>
   if (!session) return <Login />
 
@@ -56,12 +99,12 @@ export default function App() {
               {n.label}
             </NavLink>
           ))}
-          <button
-            onClick={() => supabase.auth.signOut()}
-            className="rounded-lg px-3 py-2 text-left text-sm text-mist hover:text-foam md:mt-auto"
-          >
-            Sign out
-          </button>
+          <div className="md:mt-auto">
+            <SyncStatus />
+            <button onClick={() => supabase.auth.signOut()} className="rounded-lg px-3 py-2 text-left text-sm text-mist hover:text-foam">
+              Sign out
+            </button>
+          </div>
         </nav>
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
           <Routes>
@@ -75,6 +118,7 @@ export default function App() {
             <Route path="/life" element={<Life />} />
             <Route path="/review" element={<Review />} />
             <Route path="/coach" element={<Coach />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>
