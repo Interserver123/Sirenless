@@ -83,9 +83,15 @@ export function Guardian() {
   }
 
   async function addRecommended() {
+    if (busy) return // a double tap used to insert the list twice
+    setBusy(true)
     setErr(null)
     try {
-      const have = new Set(live.map((r) => `${r.kind}:${r.value.toLowerCase()}`))
+      // re-read from the server so a stale list can't cause duplicates
+      const current = must(await supabase.from('block_rules').select('kind, value, active_until'))
+      const have = new Set(
+        current.filter((r) => !r.active_until || new Date(r.active_until).getTime() > Date.now()).map((r) => `${r.kind}:${r.value.toLowerCase()}`),
+      )
       const list = isAndroid()
         ? ANDROID_RECOMMENDED.map((value) => ({ kind: 'app' as const, value, platform: 'android' as const }))
         : RECOMMENDED.map((r) => ({ ...r, platform: null }))
@@ -96,6 +102,8 @@ export function Guardian() {
       void reload()
     } catch (x) {
       setErr(friendly((x as Error).message))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -139,7 +147,7 @@ export function Guardian() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-serif text-2xl">Block rules</h3>
-          <Button variant="ghost" onClick={() => void addRecommended()}>Add recommended blocklist</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => void addRecommended()}>Add recommended blocklist</Button>
         </div>
         <NewRule onDone={reload} onError={setErr} />
         {data.rules.length === 0 && <Empty>No rules yet. Start with the recommended blocklist.</Empty>}

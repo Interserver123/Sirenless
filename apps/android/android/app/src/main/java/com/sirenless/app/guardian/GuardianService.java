@@ -138,8 +138,10 @@ public class GuardianService extends Service {
         Set<String> pkgs = Rules.blockedPackages(lastRules, active, weekday, minute);
         pkgs.remove(getPackageName());
 
+        boolean changed = active != GuardianState.sessionActive || !pkgs.equals(GuardianState.blocked);
         GuardianState.sessionActive = active;
         GuardianState.setBlocked(pkgs);
+        if (changed) GuardianState.enforceNow(); // evict a blocked app that was already open when the session began
         applySuspension(pkgs);
         applyDnd(active);
 

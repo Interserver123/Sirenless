@@ -18,7 +18,17 @@ public final class GuardianState {
     static volatile boolean sessionActive = false;
     static volatile Set<String> blocked = Collections.emptySet();
     static volatile boolean accessibilityConnected = false;
+    /** Last app seen in front (from accessibility events), so a session can evict it on start. */
+    static volatile String foregroundPkg = null;
+    static volatile java.lang.ref.WeakReference<GuardianAccessibilityService> blocker = new java.lang.ref.WeakReference<>(null);
     private static final Map<String, Long> lastUrge = new HashMap<>();
+
+    /** Called whenever the blocked set changes: evict a blocked app that is already open. */
+    static void enforceNow() {
+        GuardianAccessibilityService s = blocker.get();
+        String fg = foregroundPkg;
+        if (s != null && fg != null && isBlocked(fg)) s.kick(fg);
+    }
 
     public static boolean isBlocked(String pkg) {
         return pkg != null && blocked.contains(pkg.toLowerCase());
