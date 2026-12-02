@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0C111B"/>
+      <stop offset="0.62" stop-color="#151D2A"/>
+      <stop offset="0.62" stop-color="#0A0E15"/>
+      <stop offset="1" stop-color="#06080C"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="512" cy="192" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0A93B" stop-opacity="0.42"/>
+      <stop offset="0.35" stop-color="#F0A93B" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#F0A93B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="horizon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3BB8A9" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#3BB8A9" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#3BB8A9" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sail" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EDE6DA" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#CDB78E" stop-opacity="0.75"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="232"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#sky)"/>
+    <circle cx="512" cy="192" r="320" fill="url(#glow)"/>
+    <!-- jib and mainsail, filled by the wind -->
+    <path d="M494 318 C 452 400, 396 488, 330 574 L 494 574 Z" fill="#EDE6DA" fill-opacity="0.26"/>
+    <path d="M530 262 C 616 344, 690 460, 722 574 L 530 574 Z" fill="url(#sail)"/>
+    <!-- mast -->
+    <rect x="501" y="214" width="22" height="384" rx="11" fill="#EDE6DA"/>
+    <!-- horizon -->
+    <rect x="40" y="631" width="944" height="7" fill="url(#horizon)"/>
+    <!-- hull riding the horizon -->
+    <path d="M276 592 H 760 C 738 634, 694 656, 640 656 H 396 C 342 656, 298 634, 276 592 Z" fill="#232B38"/>
+    <path d="M276 592 H 760 C 757 598, 753 604, 749 609 H 287 C 283 604, 279 598, 276 592 Z" fill="#F0A93B"/>
+    <!-- the lantern at the masthead -->
+    <circle cx="512" cy="192" r="42" fill="#F0A93B"/>
+    <circle cx="500" cy="180" r="12" fill="#FFF3DC" fill-opacity="0.6"/>
+    <!-- the lantern's reflection on calm water -->
+    <g fill="#F0A93B">
+      <rect x="446" y="684" width="132" height="12" rx="6" fill-opacity="0.75"/>
+      <rect x="466" y="716" width="92" height="11" rx="5.5" fill-opacity="0.55"/>
+      <rect x="480" y="754" width="64" height="10" rx="5" fill-opacity="0.4"/>
+      <rect x="492" y="790" width="40" height="9" rx="4.5" fill-opacity="0.26"/>
+      <rect x="500" y="824" width="24" height="8" rx="4" fill-opacity="0.15"/>
+    </g>
+  </g>
+</svg>
