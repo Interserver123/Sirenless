@@ -12,7 +12,7 @@
 mod rules;
 
 use anyhow::{Context, Result};
-use rules::{evaluate, session_still_running, Enforcement, PollState};
+use rules::{blocked_by, evaluate,session_still_running, Enforcement, PollState};
 use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap};
 use std::fs::OpenOptions;
@@ -105,7 +105,7 @@ impl Enforcer {
         let mut killed = vec![];
         for p in self.sys.processes().values() {
             let name = p.name().to_lowercase();
-            if blocked.contains(&name) && p.kill() {
+            if blocked_by(blocked, &name).is_some() && p.kill() {
                 killed.push(name);
             }
         }

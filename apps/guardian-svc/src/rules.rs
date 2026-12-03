@@ -101,6 +101,15 @@ pub fn evaluate(state: &PollState, session_active: bool, weekday: u32, minute: u
     e
 }
 
+/// The blocked rule a running process (lowercase exe name) falls under, if any.
+/// Store builds of some apps run as "<name>.root.exe" (WhatsApp: "WhatsApp.Root.exe").
+pub fn blocked_by<'a>(blocked: &'a BTreeSet<String>, process: &str) -> Option<&'a String> {
+    blocked.get(process).or_else(|| {
+        let base = process.strip_suffix(".root.exe")?;
+        blocked.get(&format!("{base}.exe"))
+    })
+}
+
 /// A session counts as active until planned end + 2× grace (matches the DB cap of 2× planned).
 pub fn session_still_running(started_at_unix: i64, planned_minutes: i64, now_unix: i64) -> bool {
     now_unix < started_at_unix + planned_minutes * 2 * 60
@@ -137,6 +146,15 @@ mod tests {
         let e = evaluate(&st, false, 0, 0);
         assert!(e.urls.contains("facebook.com"));
         assert!(e.processes.contains("whatsapp.exe"));
+    }
+
+    #[test]
+    fn matches_store_root_processes() {
+        let blocked = BTreeSet::from(["whatsapp.exe".to_string()]);
+        assert!(blocked_by(&blocked, "whatsapp.exe").is_some());
+        assert!(blocked_by(&blocked, "whatsapp.root.exe").is_some());
+        assert!(blocked_by(&blocked, "other.root.exe").is_none());
+        assert!(blocked_by(&blocked, "whatsapphelper.exe").is_none());
     }
 
     #[test]
