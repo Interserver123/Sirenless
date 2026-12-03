@@ -16,6 +16,18 @@ fn hidden(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
+/// The service runs its own copy in Program Files\Sirenless\Guardian. An app update replaces only the
+/// copy next to the app, so compare the two: if they differ, the running Guardian is an older build.
+fn guardian_outdated() -> bool {
+    let Some(shipped) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("guardian-svc.exe"))) else { return false };
+    let installed = PathBuf::from(std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into()))
+        .join(r"Sirenless\Guardian\guardian-svc.exe");
+    match (std::fs::read(&shipped), std::fs::read(&installed)) {
+        (Ok(a), Ok(b)) => a != b,
+        _ => false,
+    }
+}
+
 /// Current state of the SirenlessGuardian service: "running", "stopped", "not_installed", …
 #[tauri::command]
 fn guardian_status() -> String {
@@ -25,7 +37,7 @@ fn guardian_status() -> String {
     if text.contains("1060") || text.contains("does not exist") {
         "not_installed".into()
     } else if text.contains("running") {
-        "running".into()
+        if guardian_outdated() { "outdated".into() } else { "running".into() }
     } else if text.contains("stopped") {
         "stopped".into()
     } else if text.contains("pending") {

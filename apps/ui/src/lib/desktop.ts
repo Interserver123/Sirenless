@@ -7,7 +7,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   return invoke<T>(cmd, args)
 }
 
-export type GuardianStatus = 'running' | 'stopped' | 'starting' | 'not_installed' | 'unknown' | 'unavailable'
+export type GuardianStatus = 'running' | 'outdated' | 'stopped' | 'starting' | 'not_installed' | 'unknown' | 'unavailable'
 
 export async function guardianStatus(): Promise<GuardianStatus> {
   if (!isDesktop()) return 'unavailable'

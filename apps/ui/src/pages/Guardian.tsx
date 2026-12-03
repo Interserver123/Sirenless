@@ -108,6 +108,7 @@ export function Guardian() {
     }
   }
 
+  const outdated = status === 'outdated'
   const armed = status === 'running'
   return (
     <section className="space-y-6">
@@ -120,7 +121,7 @@ export function Guardian() {
             <div className="flex items-center gap-2 text-sm">
               <span className={`h-2 w-2 rounded-full ${armed ? 'bg-kelp' : status === 'unavailable' ? 'bg-mist' : 'bg-coral'}`} />
               <span className="font-medium">
-                {armed ? 'Guardian armed on this PC' : status === 'not_installed' ? 'Guardian not installed' : status === 'unavailable' ? 'Open the desktop app to arm Guardian' : `Guardian ${status}`}
+                {armed ? 'Guardian armed on this PC' : outdated ? 'Guardian is running an older build: update it' : status === 'not_installed' ? 'Guardian not installed' : status === 'unavailable' ? 'Open the desktop app to arm Guardian' : `Guardian ${status}`}
               </span>
             </div>
             <div className="text-xs text-mist">
@@ -130,7 +131,7 @@ export function Guardian() {
           </div>
           {isDesktop() && (
             <Button variant={armed ? 'ghost' : 'lantern'} disabled={busy} onClick={() => void arm()}>
-              {busy ? 'Waiting for Windows approval…' : armed ? 'Reinstall Guardian' : 'Arm Guardian on this PC'}
+              {busy ? 'Waiting for Windows approval…' : outdated ? 'Update Guardian' : armed ? 'Reinstall Guardian' : 'Arm Guardian on this PC'}
             </Button>
           )}
         </div>
